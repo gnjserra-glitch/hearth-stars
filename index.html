@@ -8,16 +8,14 @@
 <meta name="apple-mobile-web-app-title" content="Hearth Stars">
 <title>Hearth Stars – Family Star Dashboard</title>
 <!--
-  HEARTH STARS – standalone web dashboard
-  Reads live data from the Family Chore Allowance workbook on OneDrive (read-only).
-  ===== ONE-TIME SETUP: fill in the two values in CONFIG below. =====
-  CLIENT_ID : "65afcba3-f52a-433d-9a02-602dbb5d893b"
-  SHARE_URL : "https://1drv.ms/x/c/f555580f8ce47dc8/IQDgpXtYpCiuQ510pCtTM1R5AStrceAT4ih1cAC2Y9hQZXM?e=t7DewG"
-  Nothing else needs to change. All numbers come from the workbook; edit the workbook, not this page.
+  HEARTH STARS – standalone web dashboard with chore check-ins
+  Reads the Family Chore Allowance workbook on OneDrive (read-only) and lets kids send
+  "I'm done" check-ins to a shared OneDrive folder for a parent to review.
+  ===== SETUP: fill in the values in the CONFIG section near the bottom of this file. =====
 -->
 <style>
-:root{--bg:#F6F4EF;--surface:#FFFFFF;--ink:#1E2A38;--muted:#56606B;--line:#E3DED3;--gold:#8A5A00;--goldbg:#FFF4D6;--track:#ECE7DC;--ok:#1E7A46;--half:#8A5A00;--miss:#B3261E;--todo:#56606B;--nd:#7A828B;--focus:#1F5FBF;--btn:#1F3A5F;--btnink:#FFFFFF}
-@media (prefers-color-scheme: dark){:root{--bg:#14181D;--surface:#1E242B;--ink:#EEF1F4;--muted:#B4BCC5;--line:#323A43;--gold:#FFD36E;--goldbg:#3A3220;--track:#323A43;--ok:#6FD39B;--half:#FFD36E;--miss:#FF8A80;--todo:#B4BCC5;--nd:#9AA3AD;--focus:#8AB4FF;--btn:#8AB4FF;--btnink:#14181D}}
+:root{--bg:#F6F4EF;--surface:#FFFFFF;--ink:#1E2A38;--muted:#56606B;--line:#E3DED3;--gold:#8A5A00;--goldbg:#FFF4D6;--track:#ECE7DC;--ok:#1E7A46;--half:#8A5A00;--miss:#B3261E;--todo:#56606B;--nd:#7A828B;--wait:#1F5FBF;--focus:#1F5FBF;--btn:#1F3A5F;--btnink:#FFFFFF}
+@media (prefers-color-scheme: dark){:root{--bg:#14181D;--surface:#1E242B;--ink:#EEF1F4;--muted:#B4BCC5;--line:#323A43;--gold:#FFD36E;--goldbg:#3A3220;--track:#323A43;--ok:#6FD39B;--half:#FFD36E;--miss:#FF8A80;--todo:#B4BCC5;--nd:#9AA3AD;--wait:#8AB4FF;--focus:#8AB4FF;--btn:#8AB4FF;--btnink:#14181D}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;line-height:1.4}
 main{max-width:1180px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 14px 32px}
@@ -29,6 +27,8 @@ h1{font-size:1.45rem;margin:0}
 .statusbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;color:var(--muted);font-size:.85rem;margin-bottom:6px}
 button{font:inherit;cursor:pointer;border-radius:999px;border:1px solid var(--btn);background:var(--btn);color:var(--btnink);padding:8px 16px;font-weight:600}
 button.ghost{background:transparent;color:var(--ink);border-color:var(--line);padding:5px 12px;font-weight:500}
+button.checkbtn{padding:4px 12px;font-size:.85rem;white-space:nowrap}
+button[disabled]{opacity:.6;cursor:default}
 h2{font-size:1.05rem;margin:20px 0 10px}
 h2 .tag{font-weight:500;color:var(--muted);font-size:.85rem;margin-left:6px}
 .cards{display:grid;grid-template-columns:1fr;gap:12px}
@@ -40,13 +40,11 @@ h2 .tag{font-weight:500;color:var(--muted);font-size:.85rem;margin-left:6px}
 .stars{display:flex;align-items:baseline;gap:6px;margin:6px 0}
 .stars .big{font-size:2.3rem;font-weight:800;color:var(--gold);line-height:1}.stars .of{color:var(--muted);font-size:.95rem}
 .bar{height:10px;background:var(--track);border-radius:999px;overflow:hidden}.bar span{display:block;height:100%;background:var(--kid);border-radius:999px}
-.today{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line)}
 .jobs-h{margin:14px 0 4px;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.jobs-h +.today{margin-top:0}
-.jobs-h +.empty{padding-top:2px}
-.today li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:.93rem}.today li:last-child{border-bottom:0}
-.st{white-space:nowrap;font-weight:600}.st.done{color:var(--ok)}.st.half{color:var(--half)}.st.miss{color:var(--miss)}.st.todo{color:var(--todo)}.st.nd{color:var(--nd);font-weight:500}
-.empty{color:var(--muted);font-size:.92rem;padding:8px 0 0;margin:0}
+.today{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.today li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:.93rem}.today li:last-child{border-bottom:0}
+.st{white-space:nowrap;font-weight:600}.st.done{color:var(--ok)}.st.half{color:var(--half)}.st.miss{color:var(--miss)}.st.todo{color:var(--todo)}.st.nd{color:var(--nd);font-weight:500}.st.wait{color:var(--wait)}
+.empty{color:var(--muted);font-size:.92rem;padding:2px 0 0;margin:0}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 14px}
 .log{list-style:none;margin:0;padding:0}
 .log li{display:grid;grid-template-columns:3.2rem 1fr;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.log li:last-child{border-bottom:0}
@@ -54,6 +52,7 @@ h2 .tag{font-weight:500;color:var(--muted);font-size:.85rem;margin-left:6px}
 .log .what{font-weight:600}.log .meta{color:var(--muted);font-size:.86rem}
 details.parent{margin-top:24px;border-top:2px dashed var(--line);padding-top:8px}
 details.parent summary{cursor:pointer;font-weight:700;font-size:1.05rem;padding:8px 0}
+.badge{display:inline-block;background:var(--wait);color:var(--btnink);border-radius:999px;font-size:.78rem;padding:1px 8px;margin-left:6px;vertical-align:middle}
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:6px 0 12px}@media (min-width:620px){.kpis{grid-template-columns:repeat(3,1fr)}}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.kpi .l{color:var(--muted);font-size:.82rem}.kpi .v{font-size:1.4rem;font-weight:800}
 .tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
@@ -63,7 +62,7 @@ th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;whit
 thead th{color:var(--muted);font-weight:600;font-size:.82rem}tfoot td{font-weight:800}
 .alerts{list-style:none;margin:12px 0 0;padding:0}
 .alerts li{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--half);border-radius:10px;padding:9px 12px;margin-bottom:8px;font-size:.92rem}
-.alerts li.bad{border-left-color:var(--miss)}.alerts li.good{border-left-color:var(--ok)}
+.alerts li.bad{border-left-color:var(--miss)}.alerts li.good{border-left-color:var(--ok)}.alerts li.review{border-left-color:var(--wait)}
 .gate{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 18px;text-align:center;margin-top:18px}
 .gate p{margin:0 0 14px;color:var(--muted)}
 .note{color:var(--muted);font-size:.82rem;margin-top:14px}
@@ -93,14 +92,14 @@ thead th{color:var(--muted);font-weight:600;font-size:.82rem}tfoot td{font-weigh
   </section>
 
   <div id="content" hidden>
-    <h2 id="kidsH">This Week's Stars</h2>
+    <h2 id="kidsH">This Week’s Stars</h2>
     <section class="cards" id="cards" aria-labelledby="kidsH"></section>
 
     <h2 id="logH">Recent star log</h2>
     <section class="panel" aria-labelledby="logH"><ul class="log" id="log"></ul></section>
 
     <details class="parent" id="parentBox">
-      <summary>Parent view <span class="tag">payouts and follow-ups</span></summary>
+      <summary>Parent view <span class="badge" id="reviewBadge" hidden></span></summary>
       <div class="kpis" id="kpis" aria-label="Parent payout summary"></div>
       <div class="tablewrap" tabindex="0" aria-labelledby="payCap">
         <table>
@@ -110,17 +109,21 @@ thead th{color:var(--muted);font-weight:600;font-size:.82rem}tfoot td{font-weigh
           <tfoot><tr><td>Total</td><td colspan="5"></td><td id="payTotal">–</td></tr></tfoot>
         </table>
       </div>
-      <ul class="alerts" id="alerts" aria-label="Follow-ups for parents"></ul>
+      <ul class="alerts" id="alerts" aria-label="Check-ins to review and follow-ups for parents"></ul>
     </details>
-    <p class="note">Read-only view of the family workbook. Changes are made in Excel on the This Week tab.</p>
+    <p class="note">Tap “Done ✓” when you finish a job. Mom or Dad will check it and update your stars.</p>
   </div>
 </main>
 
 <script>
 /* ===================== CONFIG (fill these in) ===================== */
 var CONFIG = {
-  CLIENT_ID: '65afcba3-f52a-433d-9a02-602dbb5d893b',
-  SHARE_URL: 'https://1drv.ms/x/c/f555580f8ce47dc8/IQDgpXtYpCiuQ510pCtTM1R5AStrceAT4ih1cAC2Y9hQZXM?e=t7DewG',
+  CLIENT_ID: 'PASTE-APPLICATION-CLIENT-ID-HERE',
+  SHARE_URL: 'PASTE-ONEDRIVE-VIEW-LINK-TO-WORKBOOK-HERE',
+  CHECKIN_FOLDER_URL: 'PASTE-ONEDRIVE-EDIT-LINK-TO-CHECKIN-FOLDER-HERE',
+  /* Optional: limit who sees each Done button. Leave empty {} to show buttons on every card.
+     Example: { 'aevin@outlook.com': 'Aevin', 'callum@outlook.com': 'Callum', 'you@icloud.com': 'ALL' } */
+  KID_ACCOUNTS: {},
   AUTO_REFRESH_MINUTES: 2
 };
 /* ================================================================== */
@@ -128,35 +131,37 @@ var CONFIG = {
 (function(){
   'use strict';
   var AUTH = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
-  var SCOPES = 'openid profile offline_access Files.Read.All';
+  var GRAPH = 'https://graph.microsoft.com/v1.0';
+  var SCOPES = 'openid profile offline_access Files.ReadWrite.All';
   var REDIRECT = location.origin + location.pathname;
-  var TOKEN_KEY = 'hearthStars.tokens';
+  var TOKEN_KEY = 'hearthStars.tokens.v2';
   var LOCALE = 'en-US';
   var KID_COLORS = ['#2F6FB3','#2E8B57','#C0582B','#8E44AD','#C2185B','#00796B','#5D6D7E'];
   var money = new Intl.NumberFormat(LOCALE,{style:'currency',currency:'USD'});
   var $ = function(id){ return document.getElementById(id); };
-  var busy = false;
+  var busy = false, folder = null, lastModel = null, sending = {};
+  var checkinsEnabled = !/PASTE-/.test(CONFIG.CHECKIN_FOLDER_URL || 'PASTE-');
 
   function setStatus(t){ $('status').textContent = t; }
-  function showGate(msg){ $('gateMsg').textContent = msg; $('gate').hidden = false; $('refreshBtn').hidden = true; $('signOutBtn').hidden = true; }
+  function showGate(msg){ $('gate').hidden = false; $('gateMsg').textContent = msg; $('refreshBtn').hidden = true; $('signOutBtn').hidden = true; }
 
-  /* ---------- Auth: OAuth 2.0 authorization code + PKCE (no external libraries) ---------- */
-  function b64url(bytes){ var s=''; bytes=new Uint8Array(bytes); for (var i=0;i<bytes.length;i++) s+=String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
-  function randomStr(n){ var a=new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); }
+  /* ---------- Auth: OAuth 2.0 authorization code + PKCE ---------- */
+  function b64url(bytes){ var s = ''; bytes = new Uint8Array(bytes); for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+  function randomStr(n){ var a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); }
   async function signIn(silent){
     var verifier = randomStr(48), state = randomStr(16);
     var challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-    sessionStorage.setItem('hs.verifier', verifier); sessionStorage.setItem('hs.state', state);
-    sessionStorage.setItem('hs.silent', silent ? '1' : '0');
+    sessionStorage.setItem('hs.verifier', verifier); sessionStorage.setItem('hs.state', state); sessionStorage.setItem('hs.silent', silent ? '1' : '0');
     var p = new URLSearchParams({client_id:CONFIG.CLIENT_ID,response_type:'code',redirect_uri:REDIRECT,response_mode:'query',scope:SCOPES,code_challenge:challenge,code_challenge_method:'S256',state:state});
     if (silent) p.set('prompt','none');
     location.assign(AUTH + '/authorize?' + p.toString());
   }
+  function loadTokens(){ try { return JSON.parse(localStorage.getItem(TOKEN_KEY)); } catch(e){ return null; } }
   function saveTokens(j){
-    var t = {access:j.access_token, refresh:j.refresh_token || (loadTokens()||{}).refresh, exp:Date.now() + (Number(j.expires_in)||3600)*1000};
+    var prev = loadTokens() || {};
+    var t = {access:j.access_token, refresh:j.refresh_token || prev.refresh, id:j.id_token || prev.id, exp:Date.now() + (Number(j.expires_in) || 3600) * 1000};
     localStorage.setItem(TOKEN_KEY, JSON.stringify(t)); return t;
   }
-  function loadTokens(){ try { return JSON.parse(localStorage.getItem(TOKEN_KEY)); } catch(e){ return null; } }
   async function tokenRequest(params){
     params.client_id = CONFIG.CLIENT_ID; params.scope = SCOPES;
     var r = await fetch(AUTH + '/token', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams(params)});
@@ -170,36 +175,36 @@ var CONFIG = {
     var silent = sessionStorage.getItem('hs.silent') === '1';
     var okState = q.get('state') && q.get('state') === sessionStorage.getItem('hs.state');
     history.replaceState(null, '', REDIRECT);
-    if (q.has('error')){
-      sessionStorage.setItem('hs.silentFailed', '1');
-      if (!silent) setStatus('Sign-in was cancelled or failed.');
-      return;
-    }
-    if (!okState) { setStatus('Sign-in check failed. Please sign in again.'); return; }
+    if (q.has('error')){ sessionStorage.setItem('hs.silentFailed', '1'); if (!silent) setStatus('Sign-in was cancelled or failed.'); return; }
+    if (!okState){ setStatus('Sign-in check failed. Please sign in again.'); return; }
     await tokenRequest({grant_type:'authorization_code', code:q.get('code'), redirect_uri:REDIRECT, code_verifier:sessionStorage.getItem('hs.verifier')});
     sessionStorage.removeItem('hs.silentFailed');
   }
   async function getToken(){
     var t = loadTokens();
     if (t && t.access && t.exp - 60000 > Date.now()) return t.access;
-    if (t && t.refresh){
-      try { return (await tokenRequest({grant_type:'refresh_token', refresh_token:t.refresh})).access; }
-      catch(e){ localStorage.removeItem(TOKEN_KEY); }
-    }
+    if (t && t.refresh){ try { return (await tokenRequest({grant_type:'refresh_token', refresh_token:t.refresh})).access; } catch(e){ localStorage.removeItem(TOKEN_KEY); } }
     if (t && sessionStorage.getItem('hs.silentFailed') !== '1'){ await signIn(true); return null; }
     return null;
   }
-
-  /* ---------- OneDrive: locate the shared workbook and download it ---------- */
-  function shareId(url){ return 'u!' + btoa(unescape(encodeURIComponent(url.trim()))).replace(/=+$/,'').replace(/\//g,'_').replace(/\+/g,'-'); }
-  async function graph(path, token){
-    var r = await fetch('https://graph.microsoft.com/v1.0' + path, {headers:{Authorization:'Bearer ' + token, Prefer:'redeemSharingLinkIfNecessary'}});
-    if (r.status === 401){ localStorage.removeItem(TOKEN_KEY); throw new Error('AUTH'); }
-    if (!r.ok) throw new Error('The workbook could not be opened (' + r.status + '). Check the share link and that this account can view it.');
-    return r.json();
+  function signedInAs(){
+    var t = loadTokens(); if (!t || !t.id) return '';
+    try { var p = JSON.parse(decodeURIComponent(escape(atob(t.id.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))))); return p.preferred_username || p.email || p.name || ''; } catch(e){ return ''; }
   }
 
-  /* ---------- Minimal .xlsx reader (zip + XML), uses the values Excel saved ---------- */
+  /* ---------- Microsoft Graph helpers ---------- */
+  function shareId(url){ return 'u!' + btoa(unescape(encodeURIComponent(url.trim()))).replace(/=+$/,'').replace(/\//g,'_').replace(/\+/g,'-'); }
+  async function api(url, token, opts){
+    opts = opts || {};
+    var h = {Authorization:'Bearer ' + token}; if (opts.headers) Object.keys(opts.headers).forEach(function(k){ h[k] = opts.headers[k]; });
+    var r = await fetch(url.indexOf('http') === 0 ? url : GRAPH + url, {method:opts.method || 'GET', headers:h, body:opts.body});
+    if (r.status === 401){ localStorage.removeItem(TOKEN_KEY); throw new Error('AUTH'); }
+    if (!r.ok){ var who = signedInAs(); var e = new Error((opts.what || 'The workbook could not be opened') + ' (' + r.status + ')' + (who ? ' for ' + who : '') + '. ' + (opts.hint || 'Make sure the workbook is shared (Can view) with this exact account, then tap Refresh.')); e.status = r.status; throw e; }
+    return r.status === 204 ? null : r.json();
+  }
+  var REDEEM = {Prefer:'redeemSharingLinkIfNecessary'};
+
+  /* ---------- Minimal .xlsx reader ---------- */
   async function unzip(buf){
     var dv = new DataView(buf), u8 = new Uint8Array(buf), eocd = -1;
     for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
@@ -215,39 +220,29 @@ var CONFIG = {
       var e = entries[name]; if (!e) return null;
       var start = e.off + 30 + dv.getUint16(e.off + 26, true) + dv.getUint16(e.off + 28, true);
       var data = u8.slice(start, start + e.size);
-      if (e.method === 8){ data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); }
+      if (e.method === 8) data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
       return dec.decode(data);
     }
     return {names:Object.keys(entries), read:read};
   }
   function xml(s){ return new DOMParser().parseFromString(s, 'application/xml'); }
   function els(node, tag){ return Array.prototype.slice.call(node.getElementsByTagNameNS('*', tag)); }
-  function colNum(letters){ var n = 0; for (var i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64); return n; }
+  function colNum(l){ var n = 0; for (var i = 0; i < l.length; i++) n = n * 26 + (l.charCodeAt(i) - 64); return n; }
   function parseRef(ref){ var m = /^([A-Z]+)(\d+)$/.exec(ref); return m ? {c:colNum(m[1]), r:Number(m[2])} : null; }
   function colName(n){ var s = ''; while (n > 0){ var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
-
   async function loadWorkbook(zip){
     var ssText = await zip.read('xl/sharedStrings.xml'), shared = [];
-    if (ssText) els(xml(ssText), 'si').forEach(function(si){
-      shared.push(els(si, 't').filter(function(t){ return t.parentNode.localName !== 'rPh'; }).map(function(t){ return t.textContent; }).join(''));
-    });
-    var wb = xml(await zip.read('xl/workbook.xml')), rels = xml(await zip.read('xl/_rels/workbook.xml.rels')), relMap = {};
+    if (ssText) els(xml(ssText), 'si').forEach(function(si){ shared.push(els(si, 't').filter(function(t){ return t.parentNode.localName !== 'rPh'; }).map(function(t){ return t.textContent; }).join('')); });
+    var wb = xml(await zip.read('xl/workbook.xml')), rels = xml(await zip.read('xl/_rels/workbook.xml.rels')), relMap = {}, sheetPath = {}, cache = {};
     els(rels, 'Relationship').forEach(function(r){ var t = r.getAttribute('Target'); relMap[r.getAttribute('Id')] = t.charAt(0) === '/' ? t.slice(1) : 'xl/' + t.replace(/^\.\//, ''); });
-    var sheetPath = {};
-    els(wb, 'sheet').forEach(function(s){
-      var rid = s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || s.getAttribute('r:id');
-      sheetPath[s.getAttribute('name')] = relMap[rid];
-    });
-    var cache = {};
+    els(wb, 'sheet').forEach(function(s){ sheetPath[s.getAttribute('name')] = relMap[s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || s.getAttribute('r:id')]; });
     async function cells(sheet){
       if (cache[sheet]) return cache[sheet];
       if (!sheetPath[sheet]) throw new Error('The workbook has no "' + sheet + '" tab.');
       var map = {};
       els(xml(await zip.read(sheetPath[sheet])), 'c').forEach(function(c){
         var t = c.getAttribute('t'), v = els(c, 'v')[0], val = v ? v.textContent : '';
-        if (t === 's') val = shared[Number(val)] || '';
-        else if (t === 'inlineStr') val = els(c, 't').map(function(x){ return x.textContent; }).join('');
-        else if (t === 'b') val = val === '1' ? 'TRUE' : 'FALSE';
+        if (t === 's') val = shared[Number(val)] || ''; else if (t === 'inlineStr') val = els(c, 't').map(function(x){ return x.textContent; }).join(''); else if (t === 'b') val = val === '1' ? 'TRUE' : 'FALSE';
         map[c.getAttribute('r')] = val;
       });
       return (cache[sheet] = map);
@@ -259,36 +254,66 @@ var CONFIG = {
     }
     async function tableRef(name){
       var files = zip.names.filter(function(n){ return /^xl\/tables\/[^/]+\.xml$/.test(n); });
-      for (var i = 0; i < files.length; i++){
-        var t = xml(await zip.read(files[i])).documentElement;
-        if (t.getAttribute('name') === name || t.getAttribute('displayName') === name) return t.getAttribute('ref');
-      }
+      for (var i = 0; i < files.length; i++){ var t = xml(await zip.read(files[i])).documentElement; if (t.getAttribute('name') === name || t.getAttribute('displayName') === name) return t.getAttribute('ref'); }
       return null;
     }
     return {range:range, tableRef:tableRef};
   }
 
-  async function fetchData(){
-    var token = await getToken();
-    if (!token) return null;
-    var item = await graph('/shares/' + shareId(CONFIG.SHARE_URL) + '/driveItem', token);
-    var url = item['@microsoft.graph.downloadUrl'];
-    if (!url) throw new Error('OneDrive did not provide a download link for the workbook.');
-    var r = await fetch(url);
-    if (!r.ok) throw new Error('The workbook download failed (' + r.status + ').');
-    var wb = await loadWorkbook(await unzip(await r.arrayBuffer()));
-    var logRef = (await wb.tableRef('StarLog')) || 'B39:F200';
-    return {
-      saved: item.lastModifiedDateTime ? new Date(item.lastModifiedDateTime) : null,
-      summary: await wb.range('This Week', 'B27:I32'),
-      jobs: await wb.range('This Week', 'B7:J16'),
-      week: await wb.range('This Week', 'D4'),
-      setup: await wb.range('Setup', 'B5:I10'),
-      log: await wb.range('This Week', logRef)
-    };
+  /* ---------- Check-ins (small files in a shared OneDrive folder) ---------- */
+  function slug(s){ return txt(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60); }
+  function serialToIso(serial){ var d = excelSerialToDate(serial); return d ? d.toISOString().slice(0, 10) : ''; }
+  function isoToSerial(iso){ var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000 + 25569 : null; }
+  function checkinKey(serial, kid, job){ return serial + '|' + slug(kid) + '|' + slug(job); }
+  async function getFolder(token){
+    if (folder) return folder;
+    var item = await api('/shares/' + shareId(CONFIG.CHECKIN_FOLDER_URL) + '/driveItem', token, {headers:REDEEM, what:'The check-in folder could not be opened', hint:'Make sure the check-in folder is shared (Can edit) with this account.'});
+    var driveId = (item.parentReference && item.parentReference.driveId) || (item.remoteItem && item.remoteItem.parentReference && item.remoteItem.parentReference.driveId);
+    if (!driveId) throw new Error('The check-in folder location could not be found.');
+    return (folder = {driveId:driveId, id:item.id});
+  }
+  async function listCheckins(token){
+    var f = await getFolder(token), out = {}, url = '/drives/' + f.driveId + '/items/' + f.id + '/children?$top=200&$select=name,createdDateTime', pages = 0;
+    while (url && pages < 10){
+      var j = await api(url, token, {what:'Check-ins could not be loaded', hint:'Check that the check-in folder is still shared with this account.'});
+      (j.value || []).forEach(function(it){
+        var m = /^(\d{4}-\d{2}-\d{2})__([a-z0-9-]+)__([a-z0-9-]+)\.json$/i.exec(it.name || ''); if (!m) return;
+        var serial = isoToSerial(m[1]); if (serial == null) return;
+        var key = serial + '|' + m[2].toLowerCase() + '|' + m[3].toLowerCase();
+        if (!out[key] || it.createdDateTime > out[key]) out[key] = it.createdDateTime || '';
+      });
+      url = j['@odata.nextLink'] || null; pages++;
+    }
+    return out;
+  }
+  async function sendCheckin(kid, job, serial){
+    var token = await getToken(); if (!token) return;
+    var f = await getFolder(token), name = serialToIso(serial) + '__' + slug(kid) + '__' + slug(job) + '.json';
+    var body = JSON.stringify({kid:kid, job:job, date:serialToIso(serial), checkedInBy:signedInAs(), checkedInAt:new Date().toISOString()}, null, 2);
+    await api('/drives/' + f.driveId + '/items/' + f.id + ':/' + encodeURIComponent(name) + ':/content', token, {method:'PUT', headers:{'Content-Type':'application/json'}, body:body, what:'The check-in could not be sent', hint:'Make sure the check-in folder is shared (Can edit) with this account.'});
+  }
+  function canCheck(kid){
+    var map = CONFIG.KID_ACCOUNTS || {}, keys = Object.keys(map); if (!keys.length) return true;
+    var who = signedInAs().toLowerCase(), hit = null;
+    keys.forEach(function(k){ if (k.toLowerCase() === who) hit = map[k]; });
+    return hit === 'ALL' || hit === kid;
   }
 
-  /* ---------- Rendering (same logic as the in-Excel Hearth Stars dashboard) ---------- */
+  async function fetchData(){
+    var token = await getToken(); if (!token) return null;
+    var item = await api('/shares/' + shareId(CONFIG.SHARE_URL) + '/driveItem', token, {headers:REDEEM});
+    var url = item['@microsoft.graph.downloadUrl']; if (!url) throw new Error('OneDrive did not provide a download link for the workbook.');
+    var r = await fetch(url); if (!r.ok) throw new Error('The workbook download failed (' + r.status + ').');
+    var wb = await loadWorkbook(await unzip(await r.arrayBuffer()));
+    var logRef = (await wb.tableRef('StarLog')) || 'B39:F200';
+    var checkins = null, checkinError = '';
+    if (checkinsEnabled){ try { checkins = await listCheckins(token); } catch(e){ if (e.message === 'AUTH') throw e; checkinError = e.message; } }
+    return {saved:item.lastModifiedDateTime ? new Date(item.lastModifiedDateTime) : null,
+      summary:await wb.range('This Week','B27:I32'), jobs:await wb.range('This Week','B7:J16'), week:await wb.range('This Week','D4'),
+      setup:await wb.range('Setup','B5:I10'), log:await wb.range('This Week', logRef), checkins:checkins, checkinError:checkinError};
+  }
+
+  /* ---------- Rendering ---------- */
   function excelSerialToDate(value){
     if ((typeof value !== 'string' && typeof value !== 'number') || String(value).trim() === '') return null;
     var serial = Number(value); if (!Number.isFinite(serial) || serial < 0 || serial >= 2958466 || Math.floor(serial) === 60) return null;
@@ -318,14 +343,28 @@ var CONFIG = {
       st.slice(1).forEach(function(r){ var n = txt(r[a]); if (n) setup[n] = {allow:num(r[al]), neg:txt(r[ng]).toUpperCase() === 'Y', owe:num(r[ow])}; }); }
     var jobs = [], labels = [], j = nonBlank(d.jobs);
     if (j.length){ labels = j[0].slice(2).map(txt); j.slice(1).forEach(function(r){ var k = txt(r[0]); if (k) jobs.push({kid:k, job:txt(r[1]), st:r.slice(2).map(txt)}); }); }
-    return {weekStart:weekStart, todayIdx:ti, kids:kids, setup:setup, jobs:jobs, labels:labels, log:d.log};
+    var pending = [];
+    if (d.checkins && weekStart != null){
+      jobs.forEach(function(x){ for (var di = 0; di < 7; di++){ if ((x.st[di] || '') !== '') continue; var at = d.checkins[checkinKey(weekStart + di, x.kid, x.job)]; if (at !== undefined) pending.push({kid:x.kid, job:x.job, day:di, at:at}); } });
+    }
+    return {weekStart:weekStart, todayIdx:ti, kids:kids, setup:setup, jobs:jobs, labels:labels, log:d.log, checkins:d.checkins, checkinError:d.checkinError, pending:pending};
   }
   function chip(v){ var t = v.toLowerCase();
     if (t === 'done') return '<span class="st done">✓ Done</span>'; if (t === 'half-done') return '<span class="st half">◐ Half-done</span>';
     if (t === 'missed') return '<span class="st miss">✗ Missed</span>'; if (t === 'not due') return '<span class="st nd">– Not due</span>';
     if (t === '') return '<span class="st todo">○ To do</span>'; return '<span class="st todo">' + esc(v) + '</span>'; }
+  function jobCell(m, x){
+    var v = x.st[m.todayIdx] || '';
+    if (v !== '') return chip(v);
+    var serial = m.weekStart + m.todayIdx, key = checkinKey(serial, x.kid, x.job);
+    if (m.checkins && m.checkins[key] !== undefined) return '<span class="st wait">⏳ Waiting for check</span>';
+    if (sending[key]) return '<span class="st wait">Sending…</span>';
+    if (m.checkins && canCheck(x.kid)) return '<button type="button" class="checkbtn" data-kid="' + esc(x.kid) + '" data-job="' + esc(x.job) + '" data-serial="' + serial + '" aria-label="Mark ' + esc(x.job) + ' done for ' + esc(x.kid) + '">Done ✓</button>';
+    return chip('');
+  }
 
   function render(m){
+    lastModel = m;
     var ws = m.weekStart != null ? excelSerialToDate(m.weekStart) : null;
     $('weekline').textContent = ws ? 'Week of ' + fmtDate(ws,{month:'long',day:'numeric'}) + ' – ' + fmtDate(excelSerialToDate(m.weekStart + 6),{month:'long',day:'numeric',year:'numeric'}) : 'Week start date unavailable. Check the Monday date on the This Week tab.';
     $('todaypill').textContent = '★ ' + fmtDate(excelSerialToDate(todaySerial()),{weekday:'long',month:'short',day:'numeric'}) + (m.todayIdx == null && ws ? ' (outside this week)' : '');
@@ -334,12 +373,13 @@ var CONFIG = {
       var max = k.start > 0 ? k.start : null, pct = max && k.now != null ? Math.max(0, Math.min(100, Math.round(k.now / max * 100))) : 0;
       var jt = m.jobs.filter(function(x){ return x.kid === k.name; });
       var th = m.todayIdx == null ? '<p class="empty">Today is outside the tracked week.</p>' : !jt.length ? '<p class="empty">No main jobs listed.</p>' :
-        '<ul class="today" aria-label="' + esc(k.name) + ' jobs today">' + jt.map(function(x){ return '<li><span>' + esc(x.job) + '</span>' + chip(x.st[m.todayIdx] || '') + '</li>'; }).join('') + '</ul>';
+        '<ul class="today" aria-label="' + esc(k.name) + ' main jobs today">' + jt.map(function(x){ return '<li><span>' + esc(x.job) + '</span>' + jobCell(m, x) + '</li>'; }).join('') + '</ul>';
       var pay = k.err ? 'Check sheet' : k.pay == null ? '–' : money.format(k.pay), now = k.err || k.now == null ? '–' : String(k.now);
       return '<article class="card" style="--kid:' + KID_COLORS[i % KID_COLORS.length] + '" aria-label="' + esc(k.name) + ': ' + now + ' of ' + (max == null ? '–' : max) + ' stars, payout ' + pay + '">' +
         '<div class="card-top"><span class="name">' + esc(k.name) + '</span><span class="money' + (k.pay < 0 ? ' neg' : '') + '">' + pay + '</span></div>' +
         '<div class="stars"><span class="big">' + now + '</span><span class="of">of ' + (max == null ? '–' : max) + ' stars</span></div>' +
-        '<div class="bar" role="img" aria-label="' + pct + '% of full stars"><span style="width:' + pct + '%"></span></div>' + '<h3 class="jobs-h">Main Jobs</h3>' + th + '</article>';
+        '<div class="bar" role="img" aria-label="' + pct + '% of full stars"><span style="width:' + pct + '%"></span></div>' +
+        '<h3 class="jobs-h">Main Jobs</h3>' + th + '</article>';
     }).join('');
 
     var rows = nonBlank(m.log), logEl = $('log');
@@ -365,7 +405,13 @@ var CONFIG = {
       '<div class="kpi"><div class="l">Full allowance</div><div class="v">' + (full ? money.format(full) : '–') + '</div></div>' +
       '<div class="kpi"><div class="l">Stars lost / bonus</div><div class="v">' + lost + ' / ' + signed(bonus) + '</div></div>';
 
-    var list = [];
+    var list = [], timeFmt = new Intl.DateTimeFormat(LOCALE,{hour:'numeric',minute:'2-digit'});
+    m.pending.sort(function(a, b){ return a.day - b.day; }).forEach(function(p){
+      var at = p.at ? new Date(p.at) : null;
+      list.push({cls:'review', t:'To review: ' + esc(p.kid) + ' says “' + esc(p.job) + '” is done (' + esc(m.labels[p.day] || 'Day ' + (p.day + 1)) + (at && Number.isFinite(at.getTime()) ? ', ' + timeFmt.format(at) : '') + '). Set the status on This Week in Excel.'});
+    });
+    if (m.checkinError) list.push({cls:'bad', t:esc(m.checkinError)});
+    var badge = $('reviewBadge'); badge.hidden = !m.pending.length; badge.textContent = m.pending.length + ' to review';
     if (m.todayIdx != null && m.jobs.length){
       for (var d = 0; d < m.todayIdx; d++){
         var open = m.jobs.filter(function(x){ return (x.st[d] || '') === ''; });
@@ -392,18 +438,35 @@ var CONFIG = {
       if (!data){ if (!$('content').hidden) return; showGate('Sign in once to show the family stars on this device.'); setStatus('Not signed in.'); return; }
       render(model(data));
       $('gate').hidden = true; $('content').hidden = false; $('refreshBtn').hidden = false; $('signOutBtn').hidden = false;
-      var now = new Intl.DateTimeFormat(LOCALE,{hour:'numeric',minute:'2-digit'});
-      setStatus('Updated ' + now.format(new Date()) + (data.saved ? ' · workbook saved ' + now.format(data.saved) : ''));
+      var now = new Intl.DateTimeFormat(LOCALE,{hour:'numeric',minute:'2-digit'}), who = signedInAs();
+      setStatus('Updated ' + now.format(new Date()) + (data.saved ? ' · workbook saved ' + now.format(data.saved) : '') + (who ? ' · ' + who : ''));
     } catch (e){
       if (e && e.message === 'AUTH'){ showGate('Your sign-in expired. Please sign in again.'); setStatus('Signed out.'); }
       else setStatus((e && e.message) || 'Something went wrong while loading.');
     } finally { busy = false; }
+  }
+  async function onCheck(btn){
+    var kid = btn.getAttribute('data-kid'), job = btn.getAttribute('data-job'), serial = Number(btn.getAttribute('data-serial')), key = checkinKey(serial, kid, job);
+    if (sending[key]) return;
+    sending[key] = true; btn.disabled = true; btn.textContent = 'Sending…'; setStatus('Sending check-in for ' + kid + '…');
+    try {
+      await sendCheckin(kid, job, serial);
+      if (lastModel && lastModel.checkins) lastModel.checkins[key] = new Date().toISOString();
+      delete sending[key]; if (lastModel) render(lastModel);
+      setStatus('Check-in sent: ' + kid + ' – ' + job + '. Mom or Dad will review it.');
+      setTimeout(refresh, 1500);
+    } catch (e){
+      delete sending[key]; btn.disabled = false; btn.textContent = 'Done ✓';
+      if (e && e.message === 'AUTH'){ showGate('Your sign-in expired. Please sign in again.'); setStatus('Signed out.'); }
+      else setStatus((e && e.message) || 'The check-in could not be sent.');
+    }
   }
 
   async function start(){
     $('signInBtn').addEventListener('click', function(){ sessionStorage.removeItem('hs.silentFailed'); signIn(false); });
     $('refreshBtn').addEventListener('click', refresh);
     $('signOutBtn').addEventListener('click', function(){ localStorage.removeItem(TOKEN_KEY); location.assign(AUTH + '/logout?post_logout_redirect_uri=' + encodeURIComponent(REDIRECT)); });
+    $('cards').addEventListener('click', function(e){ var b = e.target.closest ? e.target.closest('button.checkbtn') : null; if (b && !b.disabled) onCheck(b); });
     if (/PASTE-/.test(CONFIG.CLIENT_ID + CONFIG.SHARE_URL)){ showGate('Setup needed: add the app ID and the workbook share link in the CONFIG section of this page.'); $('signInBtn').hidden = true; setStatus('Not configured yet.'); return; }
     if (!window.DecompressionStream || !window.crypto || !crypto.subtle){ showGate('This browser is too old to show the dashboard. Please update it.'); $('signInBtn').hidden = true; setStatus(''); return; }
     try { await handleRedirect(); } catch (e){ setStatus(e.message); }
