@@ -116,7 +116,7 @@ thead th{color:var(--muted);font-weight:600;font-size:.82rem}tfoot td{font-weigh
       </div>
       <ul class="alerts" id="alerts" aria-label="Check-ins to review and follow-ups for parents"></ul>
     </details>
-    <p class="note">Tap “Done ✓” when you finish a job. Mom or Dad will check it and update your stars. <span aria-label="Page version 8">· v8</span></p>
+    <p class="note">Tap “Done ✓” when you finish a job. Mom or Dad will check it and update your stars. <span aria-label="Page version 9">· v9</span></p>
   </div>
 </main>
 <div class="toast" id="toast" hidden role="status" aria-live="polite">
@@ -145,6 +145,9 @@ var CONFIG = {
      For both parents, separate with a comma. Leave '' to turn texting off. */
   /* Automatic push notification to the parent's phone (free ntfy app). Subscribe to this exact topic in the app.
      Leave '' to turn automatic notifications off. */
+  /* Bark push notifications (free iPhone app). Paste the key from the Bark app (the part after api.day.app/).
+     When a Bark key is filled in, Bark is used instead of ntfy. */
+  BARK_KEY: 'PASTE-YOUR-BARK-KEY-HERE',
   NTFY_TOPIC: 'hearthstars-Pe3dGxUbmthdW0e9xMhCXmrN',
   TEXT_TO: '',
   TEXT_BUTTON_LABEL: 'Text Mom & Dad',
@@ -326,16 +329,20 @@ var CONFIG = {
     return 'sms:' + encodeURIComponent(to[0]) + (ios ? '&body=' : '?body=') + body;
   }
   var lastNotifyUrl = '';
+  function barkKey(){ var k = txt(CONFIG.BARK_KEY).replace(/^https?:\/\/api\.day\.app\//i, '').replace(/\/.*$/, ''); return /PASTE-/.test(k) ? '' : k; }
   function publishUrl(kid, job, serial){
-    var topic = txt(CONFIG.NTFY_TOPIC); if (!topic) return '';
     var day = fmtDate(excelSerialToDate(serial),{weekday:'short',month:'numeric',day:'numeric'});
     var msg = kid + ' finished: ' + job + ' (' + day + '). Ready for you to check!';
-    /* A unique "&_=" value on every send so Safari never reuses a saved copy. */
+    var bust = Date.now() + '' + Math.floor(Math.random() * 1000);
+    var bk = barkKey();
+    if (bk) return 'https://api.day.app/' + encodeURIComponent(bk) + '/' + encodeURIComponent('Hearth Stars check-in') + '/' + encodeURIComponent(msg) +
+      '?group=HearthStars&url=' + encodeURIComponent(REDIRECT) + '&_=' + bust;
+    var topic = txt(CONFIG.NTFY_TOPIC); if (!topic) return '';
     return 'https://ntfy.sh/' + encodeURIComponent(topic) + '/publish?message=' + encodeURIComponent(msg) +
-      '&title=' + encodeURIComponent('Hearth Stars check-in') + '&tags=white_check_mark&click=' + encodeURIComponent(REDIRECT) + '&_=' + Date.now() + Math.floor(Math.random() * 1000);
+      '&title=' + encodeURIComponent('Hearth Stars check-in') + '&tags=white_check_mark&click=' + encodeURIComponent(REDIRECT) + '&_=' + bust;
   }
   async function notifyParent(kid, job, serial){
-    if (!txt(CONFIG.NTFY_TOPIC)) return 'off';
+    if (!barkKey() && !txt(CONFIG.NTFY_TOPIC)) return 'off';
     /* 1) Normal request (confirmable when the browser allows it). */
     try {
       var r = await fetch(publishUrl(kid, job, serial), {method:'GET', cache:'no-store'});
