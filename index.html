@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F4EF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hearth Stars">
+<title>Hearth Stars – Family Star Dashboard</title>
+<!--
+  HEARTH STARS – standalone web dashboard
+  Reads live data from the Family Chore Allowance workbook on OneDrive (read-only).
+  ===== ONE-TIME SETUP: fill in the two values in CONFIG below. =====
+  CLIENT_ID : the "Application (client) ID" from your Microsoft app registration.
+  SHARE_URL : a OneDrive "Can view" share link to the workbook.
+  Nothing else needs to change. All numbers come from the workbook; edit the workbook, not this page.
+-->
+<style>
+:root{--bg:#F6F4EF;--surface:#FFFFFF;--ink:#1E2A38;--muted:#56606B;--line:#E3DED3;--gold:#8A5A00;--goldbg:#FFF4D6;--track:#ECE7DC;--ok:#1E7A46;--half:#8A5A00;--miss:#B3261E;--todo:#56606B;--nd:#7A828B;--focus:#1F5FBF;--btn:#1F3A5F;--btnink:#FFFFFF}
+@media (prefers-color-scheme: dark){:root{--bg:#14181D;--surface:#1E242B;--ink:#EEF1F4;--muted:#B4BCC5;--line:#323A43;--gold:#FFD36E;--goldbg:#3A3220;--track:#323A43;--ok:#6FD39B;--half:#FFD36E;--miss:#FF8A80;--todo:#B4BCC5;--nd:#9AA3AD;--focus:#8AB4FF;--btn:#8AB4FF;--btnink:#14181D}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;line-height:1.4}
+main{max-width:1180px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 14px 32px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+header.hero{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px;margin-bottom:10px}
+h1{font-size:1.45rem;margin:0}
+.sub{color:var(--muted);font-size:.95rem;margin:2px 0 0}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--goldbg);color:var(--gold);font-weight:600;border-radius:999px;padding:6px 12px;font-size:.9rem}
+.statusbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;color:var(--muted);font-size:.85rem;margin-bottom:6px}
+button{font:inherit;cursor:pointer;border-radius:999px;border:1px solid var(--btn);background:var(--btn);color:var(--btnink);padding:8px 16px;font-weight:600}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line);padding:5px 12px;font-weight:500}
+h2{font-size:1.05rem;margin:20px 0 10px}
+h2 .tag{font-weight:500;color:var(--muted);font-size:.85rem;margin-left:6px}
+.cards{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:620px){.cards{grid-template-columns:repeat(2,1fr)}}
+@media (min-width:980px){.cards{grid-template-columns:repeat(3,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;border-top:5px solid var(--kid)}
+.card-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.name{font-weight:700;font-size:1.15rem}.money{font-weight:700;font-size:1.05rem}.money.neg{color:var(--miss)}
+.stars{display:flex;align-items:baseline;gap:6px;margin:6px 0}
+.stars .big{font-size:2.3rem;font-weight:800;color:var(--gold);line-height:1}.stars .of{color:var(--muted);font-size:.95rem}
+.bar{height:10px;background:var(--track);border-radius:999px;overflow:hidden}.bar span{display:block;height:100%;background:var(--kid);border-radius:999px}
+.today{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line)}
+.today li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:.93rem}.today li:last-child{border-bottom:0}
+.st{white-space:nowrap;font-weight:600}.st.done{color:var(--ok)}.st.half{color:var(--half)}.st.miss{color:var(--miss)}.st.todo{color:var(--todo)}.st.nd{color:var(--nd);font-weight:500}
+.empty{color:var(--muted);font-size:.92rem;padding:8px 0 0;margin:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 14px}
+.log{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:3.2rem 1fr;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.log li:last-child{border-bottom:0}
+.delta{font-weight:800;font-size:1.1rem;text-align:center;align-self:start}.delta.pos{color:var(--ok)}.delta.neg{color:var(--miss)}
+.log .what{font-weight:600}.log .meta{color:var(--muted);font-size:.86rem}
+details.parent{margin-top:24px;border-top:2px dashed var(--line);padding-top:8px}
+details.parent summary{cursor:pointer;font-weight:700;font-size:1.05rem;padding:8px 0}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:6px 0 12px}@media (min-width:620px){.kpis{grid-template-columns:repeat(3,1fr)}}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.kpi .l{color:var(--muted);font-size:.82rem}.kpi .v{font-size:1.4rem;font-weight:800}
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:520px;font-size:.92rem}
+caption{text-align:left;padding:10px 12px 0;color:var(--muted);font-size:.85rem}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+thead th{color:var(--muted);font-weight:600;font-size:.82rem}tfoot td{font-weight:800}
+.alerts{list-style:none;margin:12px 0 0;padding:0}
+.alerts li{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--half);border-radius:10px;padding:9px 12px;margin-bottom:8px;font-size:.92rem}
+.alerts li.bad{border-left-color:var(--miss)}.alerts li.good{border-left-color:var(--ok)}
+.gate{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 18px;text-align:center;margin-top:18px}
+.gate p{margin:0 0 14px;color:var(--muted)}
+.note{color:var(--muted);font-size:.82rem;margin-top:14px}
+[hidden]{display:none!important}
+@media (forced-colors: active){.card,.panel,.kpi,.tablewrap,.alerts li,.gate{border:1px solid CanvasText}.bar{border:1px solid CanvasText;background:Canvas}.bar span{background:CanvasText}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div>
+      <h1>Hearth Stars</h1>
+      <p class="sub" id="weekline">Weekly family star and allowance dashboard</p>
+    </div>
+    <span class="pill" id="todaypill">★ Today</span>
+  </header>
+  <div class="statusbar" role="status" aria-live="polite">
+    <span id="status">Starting…</span>
+    <button type="button" class="ghost" id="refreshBtn" hidden>Refresh</button>
+    <button type="button" class="ghost" id="signOutBtn" hidden>Sign out</button>
+  </div>
+
+  <section class="gate" id="gate" hidden aria-labelledby="gateMsg">
+    <p id="gateMsg">Sign in once to show the family stars on this device.</p>
+    <button type="button" id="signInBtn">Sign in with Microsoft</button>
+  </section>
+
+  <div id="content" hidden>
+    <h2 id="kidsH">Stars this week <span class="tag">from the This Week tab</span></h2>
+    <section class="cards" id="cards" aria-labelledby="kidsH"></section>
+
+    <h2 id="logH">Recent star log</h2>
+    <section class="panel" aria-labelledby="logH"><ul class="log" id="log"></ul></section>
+
+    <details class="parent" id="parentBox">
+      <summary>Parent view <span class="tag">payouts and follow-ups</span></summary>
+      <div class="kpis" id="kpis" aria-label="Parent payout summary"></div>
+      <div class="tablewrap" tabindex="0" aria-labelledby="payCap">
+        <table>
+          <caption id="payCap">Week summary by kid (stars and payout)</caption>
+          <thead><tr><th scope="col">Kid</th><th scope="col">Start</th><th scope="col">Main jobs</th><th scope="col">Other</th><th scope="col">Bonus</th><th scope="col">Stars now</th><th scope="col">Payout</th></tr></thead>
+          <tbody id="payBody"></tbody>
+          <tfoot><tr><td>Total</td><td colspan="5"></td><td id="payTotal">–</td></tr></tfoot>
+        </table>
+      </div>
+      <ul class="alerts" id="alerts" aria-label="Follow-ups for parents"></ul>
+    </details>
+    <p class="note">Read-only view of the family workbook. Changes are made in Excel on the This Week tab.</p>
+  </div>
+</main>
+
+<script>
+/* ===================== CONFIG (fill these in) ===================== */
+var CONFIG = {
+  CLIENT_ID: 'PASTE-APPLICATION-CLIENT-ID-HERE',
+  SHARE_URL: 'PASTE-ONEDRIVE-VIEW-LINK-HERE',
+  AUTO_REFRESH_MINUTES: 2
+};
+/* ================================================================== */
+
+(function(){
+  'use strict';
+  var AUTH = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
+  var SCOPES = 'openid profile offline_access Files.Read.All';
+  var REDIRECT = location.origin + location.pathname;
+  var TOKEN_KEY = 'hearthStars.tokens';
+  var LOCALE = 'en-US';
+  var KID_COLORS = ['#2F6FB3','#2E8B57','#C0582B','#8E44AD','#C2185B','#00796B','#5D6D7E'];
+  var money = new Intl.NumberFormat(LOCALE,{style:'currency',currency:'USD'});
+  var $ = function(id){ return document.getElementById(id); };
+  var busy = false;
+
+  function setStatus(t){ $('status').textContent = t; }
+  function showGate(msg){ $('gateMsg').textContent = msg; $('gate').hidden = false; $('refreshBtn').hidden = true; $('signOutBtn').hidden = true; }
+
+  /* ---------- Auth: OAuth 2.0 authorization code + PKCE (no external libraries) ---------- */
+  function b64url(bytes){ var s=''; bytes=new Uint8Array(bytes); for (var i=0;i<bytes.length;i++) s+=String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+  function randomStr(n){ var a=new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); }
+  async function signIn(silent){
+    var verifier = randomStr(48), state = randomStr(16);
+    var challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    sessionStorage.setItem('hs.verifier', verifier); sessionStorage.setItem('hs.state', state);
+    sessionStorage.setItem('hs.silent', silent ? '1' : '0');
+    var p = new URLSearchParams({client_id:CONFIG.CLIENT_ID,response_type:'code',redirect_uri:REDIRECT,response_mode:'query',scope:SCOPES,code_challenge:challenge,code_challenge_method:'S256',state:state});
+    if (silent) p.set('prompt','none');
+    location.assign(AUTH + '/authorize?' + p.toString());
+  }
+  function saveTokens(j){
+    var t = {access:j.access_token, refresh:j.refresh_token || (loadTokens()||{}).refresh, exp:Date.now() + (Number(j.expires_in)||3600)*1000};
+    localStorage.setItem(TOKEN_KEY, JSON.stringify(t)); return t;
+  }
+  function loadTokens(){ try { return JSON.parse(localStorage.getItem(TOKEN_KEY)); } catch(e){ return null; } }
+  async function tokenRequest(params){
+    params.client_id = CONFIG.CLIENT_ID; params.scope = SCOPES;
+    var r = await fetch(AUTH + '/token', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams(params)});
+    var j = await r.json().catch(function(){ return {}; });
+    if (!r.ok || !j.access_token) throw new Error(j.error_description || j.error || 'Sign-in failed');
+    return saveTokens(j);
+  }
+  async function handleRedirect(){
+    var q = new URLSearchParams(location.search);
+    if (!q.has('code') && !q.has('error')) return;
+    var silent = sessionStorage.getItem('hs.silent') === '1';
+    var okState = q.get('state') && q.get('state') === sessionStorage.getItem('hs.state');
+    history.replaceState(null, '', REDIRECT);
+    if (q.has('error')){
+      sessionStorage.setItem('hs.silentFailed', '1');
+      if (!silent) setStatus('Sign-in was cancelled or failed.');
+      return;
+    }
+    if (!okState) { setStatus('Sign-in check failed. Please sign in again.'); return; }
+    await tokenRequest({grant_type:'authorization_code', code:q.get('code'), redirect_uri:REDIRECT, code_verifier:sessionStorage.getItem('hs.verifier')});
+    sessionStorage.removeItem('hs.silentFailed');
+  }
+  async function getToken(){
+    var t = loadTokens();
+    if (t && t.access && t.exp - 60000 > Date.now()) return t.access;
+    if (t && t.refresh){
+      try { return (await tokenRequest({grant_type:'refresh_token', refresh_token:t.refresh})).access; }
+      catch(e){ localStorage.removeItem(TOKEN_KEY); }
+    }
+    if (t && sessionStorage.getItem('hs.silentFailed') !== '1'){ await signIn(true); return null; }
+    return null;
+  }
+
+  /* ---------- OneDrive: locate the shared workbook and download it ---------- */
+  function shareId(url){ return 'u!' + btoa(unescape(encodeURIComponent(url.trim()))).replace(/=+$/,'').replace(/\//g,'_').replace(/\+/g,'-'); }
+  async function graph(path, token){
+    var r = await fetch('https://graph.microsoft.com/v1.0' + path, {headers:{Authorization:'Bearer ' + token}});
+    if (r.status === 401){ localStorage.removeItem(TOKEN_KEY); throw new Error('AUTH'); }
+    if (!r.ok) throw new Error('The workbook could not be opened (' + r.status + '). Check the share link and that this account can view it.');
+    return r.json();
+  }
+
+  /* ---------- Minimal .xlsx reader (zip + XML), uses the values Excel saved ---------- */
+  async function unzip(buf){
+    var dv = new DataView(buf), u8 = new Uint8Array(buf), eocd = -1;
+    for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+    if (eocd < 0) throw new Error('The workbook file could not be read.');
+    var count = dv.getUint16(eocd + 10, true), p = dv.getUint32(eocd + 16, true), dec = new TextDecoder(), entries = {};
+    for (var n = 0; n < count; n++){
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      var method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      entries[dec.decode(u8.subarray(p + 46, p + 46 + nl))] = {method:method, size:size, off:off};
+      p += 46 + nl + el + cl;
+    }
+    async function read(name){
+      var e = entries[name]; if (!e) return null;
+      var start = e.off + 30 + dv.getUint16(e.off + 26, true) + dv.getUint16(e.off + 28, true);
+      var data = u8.slice(start, start + e.size);
+      if (e.method === 8){ data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); }
+      return dec.decode(data);
+    }
+    return {names:Object.keys(entries), read:read};
+  }
+  function xml(s){ return new DOMParser().parseFromString(s, 'application/xml'); }
+  function els(node, tag){ return Array.prototype.slice.call(node.getElementsByTagNameNS('*', tag)); }
+  function colNum(letters){ var n = 0; for (var i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64); return n; }
+  function parseRef(ref){ var m = /^([A-Z]+)(\d+)$/.exec(ref); return m ? {c:colNum(m[1]), r:Number(m[2])} : null; }
+  function colName(n){ var s = ''; while (n > 0){ var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+
+  async function loadWorkbook(zip){
+    var ssText = await zip.read('xl/sharedStrings.xml'), shared = [];
+    if (ssText) els(xml(ssText), 'si').forEach(function(si){
+      shared.push(els(si, 't').filter(function(t){ return t.parentNode.localName !== 'rPh'; }).map(function(t){ return t.textContent; }).join(''));
+    });
+    var wb = xml(await zip.read('xl/workbook.xml')), rels = xml(await zip.read('xl/_rels/workbook.xml.rels')), relMap = {};
+    els(rels, 'Relationship').forEach(function(r){ var t = r.getAttribute('Target'); relMap[r.getAttribute('Id')] = t.charAt(0) === '/' ? t.slice(1) : 'xl/' + t.replace(/^\.\//, ''); });
+    var sheetPath = {};
+    els(wb, 'sheet').forEach(function(s){
+      var rid = s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || s.getAttribute('r:id');
+      sheetPath[s.getAttribute('name')] = relMap[rid];
+    });
+    var cache = {};
+    async function cells(sheet){
+      if (cache[sheet]) return cache[sheet];
+      if (!sheetPath[sheet]) throw new Error('The workbook has no "' + sheet + '" tab.');
+      var map = {};
+      els(xml(await zip.read(sheetPath[sheet])), 'c').forEach(function(c){
+        var t = c.getAttribute('t'), v = els(c, 'v')[0], val = v ? v.textContent : '';
+        if (t === 's') val = shared[Number(val)] || '';
+        else if (t === 'inlineStr') val = els(c, 't').map(function(x){ return x.textContent; }).join('');
+        else if (t === 'b') val = val === '1' ? 'TRUE' : 'FALSE';
+        map[c.getAttribute('r')] = val;
+      });
+      return (cache[sheet] = map);
+    }
+    async function range(sheet, a1){
+      var map = await cells(sheet), parts = a1.split(':'), s = parseRef(parts[0]), e = parseRef(parts[1] || parts[0]), out = [];
+      for (var r = s.r; r <= e.r; r++){ var row = []; for (var c = s.c; c <= e.c; c++) row.push(map[colName(c) + r] || ''); out.push(row); }
+      return out;
+    }
+    async function tableRef(name){
+      var files = zip.names.filter(function(n){ return /^xl\/tables\/[^/]+\.xml$/.test(n); });
+      for (var i = 0; i < files.length; i++){
+        var t = xml(await zip.read(files[i])).documentElement;
+        if (t.getAttribute('name') === name || t.getAttribute('displayName') === name) return t.getAttribute('ref');
+      }
+      return null;
+    }
+    return {range:range, tableRef:tableRef};
+  }
+
+  async function fetchData(){
+    var token = await getToken();
+    if (!token) return null;
+    var item = await graph('/shares/' + shareId(CONFIG.SHARE_URL) + '/driveItem', token);
+    var url = item['@microsoft.graph.downloadUrl'];
+    if (!url) throw new Error('OneDrive did not provide a download link for the workbook.');
+    var r = await fetch(url);
+    if (!r.ok) throw new Error('The workbook download failed (' + r.status + ').');
+    var wb = await loadWorkbook(await unzip(await r.arrayBuffer()));
+    var logRef = (await wb.tableRef('StarLog')) || 'B39:F200';
+    return {
+      saved: item.lastModifiedDateTime ? new Date(item.lastModifiedDateTime) : null,
+      summary: await wb.range('This Week', 'B27:I32'),
+      jobs: await wb.range('This Week', 'B7:J16'),
+      week: await wb.range('This Week', 'D4'),
+      setup: await wb.range('Setup', 'B5:I10'),
+      log: await wb.range('This Week', logRef)
+    };
+  }
+
+  /* ---------- Rendering (same logic as the in-Excel Hearth Stars dashboard) ---------- */
+  function excelSerialToDate(value){
+    if ((typeof value !== 'string' && typeof value !== 'number') || String(value).trim() === '') return null;
+    var serial = Number(value); if (!Number.isFinite(serial) || serial < 0 || serial >= 2958466 || Math.floor(serial) === 60) return null;
+    var d = new Date(Math.round((serial - (serial < 60 ? 25568 : 25569)) * 86400000)); return Number.isFinite(d.getTime()) ? d : null;
+  }
+  function fmtDate(d, o){ return d instanceof Date && Number.isFinite(d.getTime()) ? new Intl.DateTimeFormat(LOCALE, Object.assign({}, o, {timeZone:'UTC'})).format(d) : '–'; }
+  function todaySerial(){ var n = new Date(); return Math.floor(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) / 86400000) + 25569; }
+  function num(v){ var x = Number(v); return (v === '' || v == null || !Number.isFinite(x)) ? null : x; }
+  function txt(v){ return v == null ? '' : String(v).trim(); }
+  function isErr(v){ return /^#/.test(txt(v)); }
+  function esc(s){ return txt(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function signed(n){ return n > 0 ? '+' + n : String(n); }
+  function nonBlank(rows){ return (rows || []).filter(function(r){ return r.some(function(c){ return txt(c) !== ''; }); }); }
+  function colIndex(h, name){ return h.findIndex(function(x){ return txt(x).toLowerCase() === name.toLowerCase(); }); }
+
+  function model(d){
+    var weekStart = d.week && d.week[0] ? num(d.week[0][0]) : null, ti = weekStart != null ? todaySerial() - weekStart : null;
+    if (ti != null && (ti < 0 || ti > 6)) ti = null;
+    var kids = [], s = nonBlank(d.summary);
+    if (s.length > 1){
+      var h = s[0], iK = colIndex(h,'Kid'), iS = colIndex(h,'Starting stars'), iM = colIndex(h,'Main job deductions'), iO = colIndex(h,'Other deductions'), iB = colIndex(h,'Bonus (capped)'), iN = colIndex(h,'Stars now'), iP = colIndex(h,'Payout');
+      s.slice(1).forEach(function(r){ var name = txt(r[iK]); if (!name || name.toLowerCase() === 'total') return;
+        kids.push({name:name, start:num(r[iS]), main:num(r[iM]), other:num(r[iO]), bonus:num(r[iB]), now:num(r[iN]), pay:num(r[iP]), err:[iS,iM,iO,iB,iN,iP].some(function(i){ return isErr(r[i]); })}); });
+    }
+    var setup = {}, st = nonBlank(d.setup);
+    if (st.length > 1){ var sh = st[0], a = colIndex(sh,'Kid'), al = colIndex(sh,'Weekly allowance'), ng = colIndex(sh,'Can go negative?'), ow = colIndex(sh,'Max owed per week ($)');
+      st.slice(1).forEach(function(r){ var n = txt(r[a]); if (n) setup[n] = {allow:num(r[al]), neg:txt(r[ng]).toUpperCase() === 'Y', owe:num(r[ow])}; }); }
+    var jobs = [], labels = [], j = nonBlank(d.jobs);
+    if (j.length){ labels = j[0].slice(2).map(txt); j.slice(1).forEach(function(r){ var k = txt(r[0]); if (k) jobs.push({kid:k, job:txt(r[1]), st:r.slice(2).map(txt)}); }); }
+    return {weekStart:weekStart, todayIdx:ti, kids:kids, setup:setup, jobs:jobs, labels:labels, log:d.log};
+  }
+  function chip(v){ var t = v.toLowerCase();
+    if (t === 'done') return '<span class="st done">✓ Done</span>'; if (t === 'half-done') return '<span class="st half">◐ Half-done</span>';
+    if (t === 'missed') return '<span class="st miss">✗ Missed</span>'; if (t === 'not due') return '<span class="st nd">– Not due</span>';
+    if (t === '') return '<span class="st todo">○ To do</span>'; return '<span class="st todo">' + esc(v) + '</span>'; }
+
+  function render(m){
+    var ws = m.weekStart != null ? excelSerialToDate(m.weekStart) : null;
+    $('weekline').textContent = ws ? 'Week of ' + fmtDate(ws,{month:'long',day:'numeric'}) + ' – ' + fmtDate(excelSerialToDate(m.weekStart + 6),{month:'long',day:'numeric',year:'numeric'}) : 'Week start date unavailable. Check the Monday date on the This Week tab.';
+    $('todaypill').textContent = '★ ' + fmtDate(excelSerialToDate(todaySerial()),{weekday:'long',month:'short',day:'numeric'}) + (m.todayIdx == null && ws ? ' (outside this week)' : '');
+
+    $('cards').innerHTML = !m.kids.length ? '<p class="empty">No kids found in the Week summary yet.</p>' : m.kids.map(function(k, i){
+      var max = k.start > 0 ? k.start : null, pct = max && k.now != null ? Math.max(0, Math.min(100, Math.round(k.now / max * 100))) : 0;
+      var jt = m.jobs.filter(function(x){ return x.kid === k.name; });
+      var th = m.todayIdx == null ? '<p class="empty">Today is outside the tracked week.</p>' : !jt.length ? '<p class="empty">No main jobs listed.</p>' :
+        '<ul class="today" aria-label="' + esc(k.name) + ' jobs today">' + jt.map(function(x){ return '<li><span>' + esc(x.job) + '</span>' + chip(x.st[m.todayIdx] || '') + '</li>'; }).join('') + '</ul>';
+      var pay = k.err ? 'Check sheet' : k.pay == null ? '–' : money.format(k.pay), now = k.err || k.now == null ? '–' : String(k.now);
+      return '<article class="card" style="--kid:' + KID_COLORS[i % KID_COLORS.length] + '" aria-label="' + esc(k.name) + ': ' + now + ' of ' + (max == null ? '–' : max) + ' stars, payout ' + pay + '">' +
+        '<div class="card-top"><span class="name">' + esc(k.name) + '</span><span class="money' + (k.pay < 0 ? ' neg' : '') + '">' + pay + '</span></div>' +
+        '<div class="stars"><span class="big">' + now + '</span><span class="of">of ' + (max == null ? '–' : max) + ' stars</span></div>' +
+        '<div class="bar" role="img" aria-label="' + pct + '% of full stars"><span style="width:' + pct + '%"></span></div>' + th + '</article>';
+    }).join('');
+
+    var rows = nonBlank(m.log), logEl = $('log');
+    if (rows.length < 2) logEl.innerHTML = '<li><span></span><span class="meta">No star log entries yet.</span></li>';
+    else {
+      var h = rows[0], iK = colIndex(h,'Kid'), iR = colIndex(h,'Reason'), iD = colIndex(h,'Date'), iS = colIndex(h,'Stars'), iN = colIndex(h,'Note');
+      var items = rows.slice(1).map(function(r, idx){ return {kid:txt(r[iK]), reason:txt(r[iR]), date:num(r[iD]), stars:num(r[iS]), note:txt(r[iN]), idx:idx}; })
+        .filter(function(x){ return x.kid && x.reason && x.date != null && (m.weekStart == null || (x.date >= m.weekStart && x.date <= m.weekStart + 6)); })
+        .sort(function(a, b){ return (b.date - a.date) || (b.idx - a.idx); }).slice(0, 8);
+      logEl.innerHTML = !items.length ? '<li><span></span><span class="meta">No star log entries dated in this week yet.</span></li>' : items.map(function(x){
+        return '<li><span class="delta ' + (x.stars > 0 ? 'pos' : 'neg') + '">' + (x.stars == null ? '–' : signed(x.stars)) + '</span><span><span class="what">' + esc(x.kid) + ' · ' + esc(x.reason) + '</span><br><span class="meta">' +
+          fmtDate(excelSerialToDate(x.date),{weekday:'short',month:'numeric',day:'numeric'}) + (x.note ? ' · ' + esc(x.note) : '') + '</span></span></li>'; }).join('');
+    }
+
+    var total = 0, full = 0, lost = 0, bonus = 0;
+    $('payBody').innerHTML = m.kids.map(function(k){
+      total += k.pay || 0; lost += (k.main || 0) + (k.other || 0); bonus += k.bonus || 0; var su = m.setup[k.name]; full += su && su.allow != null ? su.allow : 0;
+      function c(v){ return v == null ? '–' : signed(v); }
+      return '<tr><td>' + esc(k.name) + '</td><td>' + (k.start == null ? '–' : k.start) + '</td><td>' + c(k.main) + '</td><td>' + c(k.other) + '</td><td>' + c(k.bonus) + '</td><td>' + (k.now == null ? '–' : k.now) + '</td><td>' + (k.pay == null ? '–' : money.format(k.pay)) + '</td></tr>';
+    }).join('') || '<tr><td colspan="7">No week summary data available.</td></tr>';
+    $('payTotal').textContent = money.format(total);
+    $('kpis').innerHTML = '<div class="kpi"><div class="l">Payout this week</div><div class="v">' + money.format(total) + '</div></div>' +
+      '<div class="kpi"><div class="l">Full allowance</div><div class="v">' + (full ? money.format(full) : '–') + '</div></div>' +
+      '<div class="kpi"><div class="l">Stars lost / bonus</div><div class="v">' + lost + ' / ' + signed(bonus) + '</div></div>';
+
+    var list = [];
+    if (m.todayIdx != null && m.jobs.length){
+      for (var d = 0; d < m.todayIdx; d++){
+        var open = m.jobs.filter(function(x){ return (x.st[d] || '') === ''; });
+        if (open.length) list.push({cls:'', t:esc(m.labels[d] || 'Day ' + (d + 1)) + ': ' + open.length + ' job status' + (open.length > 1 ? 'es' : '') + ' still blank (' + open.map(function(x){ return esc(x.kid); }).filter(function(v, i, a){ return a.indexOf(v) === i; }).join(', ') + ').'});
+      }
+      var to = m.jobs.filter(function(x){ return (x.st[m.todayIdx] || '') === ''; }).length;
+      if (to) list.push({cls:'', t:'Today: ' + to + ' job' + (to > 1 ? 's' : '') + ' still to mark.'});
+    }
+    m.kids.forEach(function(k){ var su = m.setup[k.name];
+      if (k.err) list.push({cls:'bad', t:esc(k.name) + ': the Week summary shows an error. Check the This Week tab.'});
+      if (su && su.neg && k.now != null){ if (k.now < 0) list.push({cls:'bad', t:esc(k.name) + ' owes ' + money.format(Math.abs(k.pay || 0)) + ' this week' + (su.owe != null ? ' (max owed ' + money.format(su.owe) + ')' : '') + '.'});
+        else if (k.now <= 2) list.push({cls:'', t:esc(k.name) + ' is at ' + k.now + ' stars, close to owing money.'}); }
+      else if (k.now === 0) list.push({cls:'bad', t:esc(k.name) + ' is at 0 stars: no allowance this week.'}); });
+    if (!list.length) list.push({cls:'good', t:'All caught up: every past job has a status and no one is at risk.'});
+    $('alerts').innerHTML = list.map(function(a){ return '<li class="' + a.cls + '">' + a.t + '</li>'; }).join('');
+  }
+
+  /* ---------- App flow ---------- */
+  async function refresh(){
+    if (busy) return; busy = true;
+    try {
+      setStatus('Updating…');
+      var data = await fetchData();
+      if (!data){ if (!$('content').hidden) return; showGate('Sign in once to show the family stars on this device.'); setStatus('Not signed in.'); return; }
+      render(model(data));
+      $('gate').hidden = true; $('content').hidden = false; $('refreshBtn').hidden = false; $('signOutBtn').hidden = false;
+      var now = new Intl.DateTimeFormat(LOCALE,{hour:'numeric',minute:'2-digit'});
+      setStatus('Updated ' + now.format(new Date()) + (data.saved ? ' · workbook saved ' + now.format(data.saved) : ''));
+    } catch (e){
+      if (e && e.message === 'AUTH'){ showGate('Your sign-in expired. Please sign in again.'); setStatus('Signed out.'); }
+      else setStatus((e && e.message) || 'Something went wrong while loading.');
+    } finally { busy = false; }
+  }
+
+  async function start(){
+    $('signInBtn').addEventListener('click', function(){ sessionStorage.removeItem('hs.silentFailed'); signIn(false); });
+    $('refreshBtn').addEventListener('click', refresh);
+    $('signOutBtn').addEventListener('click', function(){ localStorage.removeItem(TOKEN_KEY); location.assign(AUTH + '/logout?post_logout_redirect_uri=' + encodeURIComponent(REDIRECT)); });
+    if (/PASTE-/.test(CONFIG.CLIENT_ID + CONFIG.SHARE_URL)){ showGate('Setup needed: add the app ID and the workbook share link in the CONFIG section of this page.'); $('signInBtn').hidden = true; setStatus('Not configured yet.'); return; }
+    if (!window.DecompressionStream || !window.crypto || !crypto.subtle){ showGate('This browser is too old to show the dashboard. Please update it.'); $('signInBtn').hidden = true; setStatus(''); return; }
+    try { await handleRedirect(); } catch (e){ setStatus(e.message); }
+    await refresh();
+    setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }, Math.max(1, CONFIG.AUTO_REFRESH_MINUTES) * 60000);
+    document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') refresh(); });
+  }
+  start();
+})();
+</script>
+</body>
+</html>
