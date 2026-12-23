@@ -190,7 +190,7 @@ var CONFIG = {
   /* ---------- OneDrive: locate the shared workbook and download it ---------- */
   function shareId(url){ return 'u!' + btoa(unescape(encodeURIComponent(url.trim()))).replace(/=+$/,'').replace(/\//g,'_').replace(/\+/g,'-'); }
   async function graph(path, token){
-    var r = await fetch('https://graph.microsoft.com/v1.0' + path, {headers:{Authorization:'Bearer ' + token}});
+    var r = await fetch('https://graph.microsoft.com/v1.0' + path, {headers:{Authorization:'Bearer ' + token, Prefer:'redeemSharingLinkIfNecessary'}});
     if (r.status === 401){ localStorage.removeItem(TOKEN_KEY); throw new Error('AUTH'); }
     if (!r.ok) throw new Error('The workbook could not be opened (' + r.status + '). Check the share link and that this account can view it.');
     return r.json();
