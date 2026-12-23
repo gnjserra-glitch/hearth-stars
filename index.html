@@ -116,7 +116,7 @@ thead th{color:var(--muted);font-weight:600;font-size:.82rem}tfoot td{font-weigh
       </div>
       <ul class="alerts" id="alerts" aria-label="Check-ins to review and follow-ups for parents"></ul>
     </details>
-    <p class="note">Tap “Done ✓” when you finish a job. Mom or Dad will check it and update your stars.</p>
+    <p class="note">Tap “Done ✓” when you finish a job. Mom or Dad will check it and update your stars. <span aria-label="Page version 6">· v6</span></p>
   </div>
 </main>
 <div class="toast" id="toast" hidden role="status" aria-live="polite">
@@ -327,18 +327,20 @@ var CONFIG = {
   async function notifyParent(kid, job, serial){
     var topic = txt(CONFIG.NTFY_TOPIC); if (!topic) return 'off';
     var day = fmtDate(excelSerialToDate(serial),{weekday:'short',month:'numeric',day:'numeric'});
-    /* JSON sent as plain text to the ntfy root: a "simple" request, so Safari does not need a CORS preflight. */
-    var payload = JSON.stringify({topic:topic, title:'Hearth Stars check-in', message:kid + ' finished: ' + job + ' (' + day + '). Ready for you to check!', tags:['white_check_mark'], click:REDIRECT});
+    /* Simplest ntfy publish: POST plain text to ntfy.sh/<topic>; title/tags/click as URL parameters (no custom headers, no preflight). */
+    var url = 'https://ntfy.sh/' + encodeURIComponent(topic) + '?title=' + encodeURIComponent('Hearth Stars check-in') + '&tags=white_check_mark&click=' + encodeURIComponent(REDIRECT);
+    var msg = kid + ' finished: ' + job + ' (' + day + '). Ready for you to check!';
     try {
-      var r = await fetch('https://ntfy.sh/', {method:'POST', body:payload});
-      return r.ok ? 'sent' : 'failed (' + r.status + ')';
+      var r = await fetch(url, {method:'POST', body:msg});
+      return r.ok ? 'sent' : 'failed (ntfy replied ' + r.status + ')';
     } catch(e){
-      try { await fetch('https://ntfy.sh/', {method:'POST', body:payload, mode:'no-cors'}); return 'sent'; } catch(e2){ return 'failed (' + (e2 && e2.message || 'network') + ')'; }
+      try { await fetch(url, {method:'POST', body:msg, mode:'no-cors'}); return 'unconfirmed'; }
+      catch(e2){ return 'failed (' + ((e2 && e2.message) || 'network error') + ')'; }
     }
   }
   function showToast(kid, job, serial, notified){
     var url = smsUrl(kid, job, serial), t = $('toast');
-    $('toastMsg').textContent = notified === 'sent' ? '✓ Saved! Mom or Dad just got a notification.' : (notified && notified !== 'off') ? '✓ Check-in saved, but the notification ' + notified + '. Mom or Dad will still see it in Parent view.' : url ? '✓ Saved! Last step: let Mom or Dad know.' : '✓ Check-in saved. Mom or Dad will review it.';
+    $('toastMsg').textContent = notified === 'sent' ? '✓ Saved! Mom or Dad just got a notification.' : notified === 'unconfirmed' ? '✓ Saved! Notification sent, but it could not be confirmed.' : (notified && notified !== 'off') ? '✓ Check-in saved, but the notification ' + notified + '. Mom or Dad will still see it in Parent view.' : url ? '✓ Saved! Last step: let Mom or Dad know.' : '✓ Check-in saved. Mom or Dad will review it.';
     var a = $('toastLink'); a.hidden = !url; if (url){ a.href = url; a.textContent = CONFIG.TEXT_BUTTON_LABEL || 'Text Mom & Dad'; }
     t.hidden = false;
   }
