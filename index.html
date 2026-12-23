@@ -142,7 +142,10 @@ var CONFIG = {
   },
   /* Who gets the "I'm done" text: your iPhone number (e.g. '+15551234567') or Apple ID email.
      For both parents, separate with a comma. Leave '' to turn texting off. */
-  TEXT_TO: 'PASTE-YOUR-NUMBER-OR-APPLE-ID-HERE',
+  /* Automatic push notification to the parent's phone (free ntfy app). Subscribe to this exact topic in the app.
+     Leave '' to turn automatic notifications off. */
+  NTFY_TOPIC: 'hearthstars-Pe3dGxUbmthdW0e9xMhCXmrN',
+  TEXT_TO: '',
   TEXT_BUTTON_LABEL: 'Text Mom & Dad',
   AUTO_REFRESH_MINUTES: 2
 };
@@ -321,9 +324,18 @@ var CONFIG = {
     if (to.length > 1) return ios ? 'sms:/open?addresses=' + to.map(encodeURIComponent).join(',') + '&body=' + body : 'sms:' + to.join(',') + '?body=' + body;
     return 'sms:' + encodeURIComponent(to[0]) + (ios ? '&body=' : '?body=') + body;
   }
-  function showToast(kid, job, serial){
+  async function notifyParent(kid, job, serial){
+    var topic = txt(CONFIG.NTFY_TOPIC); if (!topic) return false;
+    var day = fmtDate(excelSerialToDate(serial),{weekday:'short',month:'numeric',day:'numeric'});
+    try {
+      var r = await fetch('https://ntfy.sh/' + encodeURIComponent(topic), {method:'POST', body:kid + ' finished: ' + job + ' (' + day + '). Ready for you to check!',
+        headers:{'Title':'Hearth Stars check-in', 'Tags':'white_check_mark', 'Click':REDIRECT}});
+      return r.ok;
+    } catch(e){ return false; }
+  }
+  function showToast(kid, job, serial, notified){
     var url = smsUrl(kid, job, serial), t = $('toast');
-    $('toastMsg').textContent = url ? '✓ Saved! Last step: let Mom or Dad know.' : '✓ Check-in saved. Mom or Dad will review it.';
+    $('toastMsg').textContent = notified ? '✓ Saved! Mom or Dad just got a notification.' : url ? '✓ Saved! Last step: let Mom or Dad know.' : '✓ Check-in saved. Mom or Dad will review it.';
     var a = $('toastLink'); a.hidden = !url; if (url){ a.href = url; a.textContent = CONFIG.TEXT_BUTTON_LABEL || 'Text Mom & Dad'; }
     t.hidden = false;
   }
@@ -490,7 +502,8 @@ var CONFIG = {
       if (lastModel && lastModel.checkins) lastModel.checkins[key] = new Date().toISOString();
       delete sending[key]; if (lastModel) render(lastModel);
       setStatus('Check-in sent: ' + kid + ' – ' + job + '.');
-      showToast(kid, job, serial);
+      var notified = await notifyParent(kid, job, serial);
+      showToast(kid, job, serial, notified);
       setTimeout(refresh, 1500);
     } catch (e){
       delete sending[key]; btn.disabled = false; btn.textContent = 'Done ✓';
