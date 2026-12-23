@@ -116,12 +116,13 @@ thead th{color:var(--muted);font-weight:600;font-size:.82rem}tfoot td{font-weigh
       </div>
       <ul class="alerts" id="alerts" aria-label="Check-ins to review and follow-ups for parents"></ul>
     </details>
-    <p class="note">Tap “Done ✓” when you finish a job. Mom or Dad will check it and update your stars. <span aria-label="Page version 7">· v7</span></p>
+    <p class="note">Tap “Done ✓” when you finish a job. Mom or Dad will check it and update your stars. <span aria-label="Page version 8">· v8</span></p>
   </div>
 </main>
 <div class="toast" id="toast" hidden role="status" aria-live="polite">
   <span class="msg" id="toastMsg"></span>
   <a class="textbtn" id="toastLink" href="#">Text Mom &amp; Dad</a>
+  <a class="textlink" id="resendLink" href="#" target="_blank" rel="noopener" hidden>Didn’t buzz? Tap to resend</a>
   <button type="button" class="ghost" id="toastClose" aria-label="Close">✕</button>
 </div>
 
@@ -324,29 +325,38 @@ var CONFIG = {
     if (to.length > 1) return ios ? 'sms:/open?addresses=' + to.map(encodeURIComponent).join(',') + '&body=' + body : 'sms:' + to.join(',') + '?body=' + body;
     return 'sms:' + encodeURIComponent(to[0]) + (ios ? '&body=' : '?body=') + body;
   }
-  async function notifyParent(kid, job, serial){
-    var topic = txt(CONFIG.NTFY_TOPIC); if (!topic) return 'off';
+  var lastNotifyUrl = '';
+  function publishUrl(kid, job, serial){
+    var topic = txt(CONFIG.NTFY_TOPIC); if (!topic) return '';
     var day = fmtDate(excelSerialToDate(serial),{weekday:'short',month:'numeric',day:'numeric'});
     var msg = kid + ' finished: ' + job + ' (' + day + '). Ready for you to check!';
-    var params = 'title=' + encodeURIComponent('Hearth Stars check-in') + '&tags=white_check_mark&click=' + encodeURIComponent(REDIRECT);
-    var base = 'https://ntfy.sh/' + encodeURIComponent(topic);
-    /* 1) Normal POST (confirmable when the browser allows it). */
+    /* A unique "&_=" value on every send so Safari never reuses a saved copy. */
+    return 'https://ntfy.sh/' + encodeURIComponent(topic) + '/publish?message=' + encodeURIComponent(msg) +
+      '&title=' + encodeURIComponent('Hearth Stars check-in') + '&tags=white_check_mark&click=' + encodeURIComponent(REDIRECT) + '&_=' + Date.now() + Math.floor(Math.random() * 1000);
+  }
+  async function notifyParent(kid, job, serial){
+    if (!txt(CONFIG.NTFY_TOPIC)) return 'off';
+    /* 1) Normal request (confirmable when the browser allows it). */
     try {
-      var r = await fetch(base + '?' + params, {method:'POST', body:msg});
-      if (r.ok) return 'sent';
+      var r = await fetch(publishUrl(kid, job, serial), {method:'GET', cache:'no-store'});
+      if (r.ok){ lastNotifyUrl = ''; return 'sent'; }
     } catch(e){ /* blocked by the browser: fall through */ }
-    /* 2) Fallback: ntfy's GET publish URL loaded as an image beacon (no CORS involved). */
-    return await new Promise(function(resolve){
-      var img = new Image(), done = false;
-      function finish(){ if (!done){ done = true; resolve('unconfirmed'); } }
-      img.onload = finish; img.onerror = finish; setTimeout(finish, 4000);
-      img.src = base + '/publish?message=' + encodeURIComponent(msg) + '&' + params + '&_=' + Date.now();
-    });
+    /* 2) Fallback: load the publish address as a page in a hidden frame (a normal page load, which Safari allows). */
+    var url = publishUrl(kid, job, serial);
+    var f = document.createElement('iframe');
+    f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.title = 'Notification sender';
+    f.style.cssText = 'position:absolute;width:1px;height:1px;border:0;opacity:0;left:-9999px;top:0';
+    f.src = url; document.body.appendChild(f);
+    setTimeout(function(){ if (f.parentNode) f.parentNode.removeChild(f); }, 15000);
+    lastNotifyUrl = publishUrl(kid, job, serial);
+    await new Promise(function(res){ setTimeout(res, 1200); });
+    return 'unconfirmed';
   }
   function showToast(kid, job, serial, notified){
     var url = smsUrl(kid, job, serial), t = $('toast');
-    $('toastMsg').textContent = notified === 'sent' ? '✓ Saved! Mom or Dad just got a notification.' : notified === 'unconfirmed' ? '✓ Saved! Notification sent, but it could not be confirmed.' : (notified && notified !== 'off') ? '✓ Check-in saved, but the notification ' + notified + '. Mom or Dad will still see it in Parent view.' : url ? '✓ Saved! Last step: let Mom or Dad know.' : '✓ Check-in saved. Mom or Dad will review it.';
+    $('toastMsg').textContent = notified === 'sent' ? '✓ Saved! Mom or Dad just got a notification.' : notified === 'unconfirmed' ? '✓ Saved! Mom or Dad should get a notification.' : (notified && notified !== 'off') ? '✓ Check-in saved, but the notification ' + notified + '. Mom or Dad will still see it in Parent view.' : url ? '✓ Saved! Last step: let Mom or Dad know.' : '✓ Check-in saved. Mom or Dad will review it.';
     var a = $('toastLink'); a.hidden = !url; if (url){ a.href = url; a.textContent = CONFIG.TEXT_BUTTON_LABEL || 'Text Mom & Dad'; }
+    var rl = $('resendLink'); rl.hidden = !(notified === 'unconfirmed' && lastNotifyUrl); if (!rl.hidden) rl.href = lastNotifyUrl;
     t.hidden = false;
   }
   function canCheck(kid){
@@ -528,6 +538,7 @@ var CONFIG = {
     $('refreshBtn').addEventListener('click', refresh);
     $('toastClose').addEventListener('click', function(){ $('toast').hidden = true; });
     $('toastLink').addEventListener('click', function(){ setTimeout(function(){ $('toast').hidden = true; }, 500); });
+    $('resendLink').addEventListener('click', function(){ var l = $('resendLink'); setTimeout(function(){ l.hidden = true; }, 300); });
     $('signOutBtn').addEventListener('click', function(){ localStorage.removeItem(TOKEN_KEY); location.assign(AUTH + '/logout?post_logout_redirect_uri=' + encodeURIComponent(REDIRECT)); });
     $('cards').addEventListener('click', function(e){ var b = e.target.closest ? e.target.closest('button.checkbtn') : null; if (b && !b.disabled) onCheck(b); });
     if (/PASTE-/.test(CONFIG.CLIENT_ID + CONFIG.SHARE_URL)){ showGate('Setup needed: add the app ID and the workbook share link in the CONFIG section of this page.'); $('signInBtn').hidden = true; setStatus('Not configured yet.'); return; }
