@@ -41,6 +41,9 @@ h2 .tag{font-weight:500;color:var(--muted);font-size:.85rem;margin-left:6px}
 .stars .big{font-size:2.3rem;font-weight:800;color:var(--gold);line-height:1}.stars .of{color:var(--muted);font-size:.95rem}
 .bar{height:10px;background:var(--track);border-radius:999px;overflow:hidden}.bar span{display:block;height:100%;background:var(--kid);border-radius:999px}
 .today{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line)}
+.jobs-h{margin:14px 0 4px;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.jobs-h +.today{margin-top:0}
+.jobs-h +.empty{padding-top:2px}
 .today li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:.93rem}.today li:last-child{border-bottom:0}
 .st{white-space:nowrap;font-weight:600}.st.done{color:var(--ok)}.st.half{color:var(--half)}.st.miss{color:var(--miss)}.st.todo{color:var(--todo)}.st.nd{color:var(--nd);font-weight:500}
 .empty{color:var(--muted);font-size:.92rem;padding:8px 0 0;margin:0}
@@ -336,7 +339,7 @@ var CONFIG = {
       return '<article class="card" style="--kid:' + KID_COLORS[i % KID_COLORS.length] + '" aria-label="' + esc(k.name) + ': ' + now + ' of ' + (max == null ? '–' : max) + ' stars, payout ' + pay + '">' +
         '<div class="card-top"><span class="name">' + esc(k.name) + '</span><span class="money' + (k.pay < 0 ? ' neg' : '') + '">' + pay + '</span></div>' +
         '<div class="stars"><span class="big">' + now + '</span><span class="of">of ' + (max == null ? '–' : max) + ' stars</span></div>' +
-        '<div class="bar" role="img" aria-label="' + pct + '% of full stars"><span style="width:' + pct + '%"></span></div>' + th + '</article>';
+        '<div class="bar" role="img" aria-label="' + pct + '% of full stars"><span style="width:' + pct + '%"></span></div>' + '<h3 class="jobs-h">Main Jobs</h3>' + th + '</article>';
     }).join('');
 
     var rows = nonBlank(m.log), logEl = $('log');
