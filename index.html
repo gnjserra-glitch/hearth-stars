@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hearth Stars">
 <title>Hearth Stars</title>
-<!-- HEARTH STARS (v14). Settings live in config.js (same folder). -->
+<!-- HEARTH STARS (v15). Settings live in config.js (same folder). -->
 <style>
 :root{
   --bg:#F2F4F8;--surface:#FFFFFF;--ink:#16202E;--muted:#434E60;--line:#E1E6EE;--line2:#8692A6;--chip:#EDF1F7;
@@ -126,6 +126,15 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
 @media (prefers-color-scheme: dark){.gate button{background:#8AB4FF;color:#0B1424}}
 .status{margin:14px 16px 0;font-size:11.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
 .status button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700;color:var(--ink)}
+.modal{position:fixed;inset:0;background:rgba(8,14,26,.55);display:grid;place-items:center;padding:20px;z-index:10}
+.dlg{width:min(420px,100%);background:var(--surface);color:var(--ink);border-radius:22px;padding:20px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.dlg h2{margin:0 0 8px;font-size:19px}.dlg p{margin:0 0 6px;color:var(--muted);font-size:14px}
+.dlg ul{margin:6px 0 14px;padding-left:20px;color:var(--muted);font-size:13.5px}
+.dlg .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.dlg button{border-radius:14px;padding:12px;font-weight:800;font-size:15px;border:2px solid var(--line)}
+.dlg .no{background:transparent;color:var(--ink)}.dlg .yes{background:var(--navbg);color:#fff;border-color:var(--navbg)}
+@media (prefers-color-scheme: dark){.dlg .yes{background:#8AB4FF;color:#0B1424;border-color:#8AB4FF}}
+@media (forced-colors: active){.dlg{border:1px solid CanvasText}}
 @media (forced-colors: active){.list,.bdg,.rv,.kpi,.tablewrap,.alert,.toast,.gate,.tot div,.nw{border:1px solid CanvasText}.cb{border-color:CanvasText}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -134,9 +143,13 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
 <body>
 <div class="app">
   <div id="view" aria-live="polite"></div>
-  <div class="status" role="status"><span id="status">Starting…</span><button type="button" id="refreshBtn" hidden>Refresh</button><button type="button" id="signOutBtn" hidden>Sign out</button><span>· v14</span></div>
+  <div class="status" role="status"><span id="status">Starting…</span><button type="button" id="refreshBtn" hidden>Refresh</button><button type="button" id="signOutBtn" hidden>Sign out</button><span>· v15</span></div>
 </div>
 <nav class="nav" id="nav" aria-label="Main" hidden></nav>
+<div class="modal" id="modal" hidden><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgTitle" aria-describedby="dlgBody">
+  <h2 id="dlgTitle"></h2><div id="dlgBody"></div>
+  <div class="btns"><button type="button" class="no" id="dlgNo">No, cancel</button><button type="button" class="yes" id="dlgYes">Yes</button></div>
+</div></div>
 <div class="toast" id="toast" hidden role="status" aria-live="polite">
   <span class="msg" id="toastMsg"></span>
   <a id="toastLink" href="#" target="_blank" rel="noopener" hidden></a>
@@ -705,7 +718,11 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     var next = upcomingMonday(), same = m.weekStart === next, label = dayLabel(next, {weekday:'long', month:'long', day:'numeric'});
     var msg = same ? 'This week is already started. Clear every job status and the Star log again? (Nothing will be archived.)'
       : 'Start the week of ' + label + '?\n\nThis will save this week’s totals and Star log to the History tab, clear the Star log, reset every job status, and set the new Monday date.';
-    if (!window.confirm(msg)) return;
+    var ok = await askConfirm(same ? 'Are you sure you want to reset the week?' : 'Are you sure you want to start the new week?',
+      same ? '<p>This clears every job status and the Star log for the week of ' + esc(dayLabel(next, {month:'long', day:'numeric'})) + '.</p><ul><li>Nothing is saved to History (this week is already in progress).</li><li>This can’t be undone from the app.</li></ul>'
+           : '<p>New week: <b>' + esc(label) + '</b></p><ul><li>Saves this week’s totals and Star log to History</li><li>Clears the Star log</li><li>Resets every job status</li><li>Sets the new Monday date</li></ul>',
+      same ? 'Yes, reset the week' : 'Yes, start new week');
+    if (!ok) return;
     resetting = true; render();
     var step = 'starting';
     try {
@@ -744,6 +761,18 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       if (e && e.message === 'AUTH') showSignIn('Your sign-in expired. Please sign in again.');
       else toast('Stopped while ' + step + ': ' + ((e && e.message) || 'unknown error') + ' Tap the button again to finish.', wbItem && wbItem.webUrl, 'Open in Excel ↗', false);
     }
+  }
+  function askConfirm(title, bodyHtml, yesText){
+    return new Promise(function(resolve){
+      var m = $('modal'), yes = $('dlgYes'), no = $('dlgNo'), prev = document.activeElement;
+      $('dlgTitle').textContent = title; $('dlgBody').innerHTML = bodyHtml; yes.textContent = yesText || 'Yes';
+      function done(v){ m.hidden = true; yes.onclick = no.onclick = null; document.removeEventListener('keydown', key); if (prev && prev.focus) prev.focus(); resolve(v); }
+      function key(e){ if (e.key === 'Escape') done(false); }
+      yes.onclick = function(){ done(true); }; no.onclick = function(){ done(false); };
+      m.onclick = function(e){ if (e.target === m) done(false); };
+      document.addEventListener('keydown', key);
+      m.hidden = false; no.focus();
+    });
   }
   document.addEventListener('click', function(e){
     var b = e.target.closest ? e.target.closest('[data-act]') : null; if (!b || b.disabled) return;
