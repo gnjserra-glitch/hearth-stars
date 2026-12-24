@@ -526,7 +526,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     if (lv === 'done'){ box = '<span class="cb done">' + I.check + '</span>'; right = '<span class="tag ok">Done</span>'; sub = 'Nice work!'; }
     else if (lv === 'half-done'){ box = '<span class="cb half">' + I.half + '</span>'; right = '<span class="tag half">Half-done</span>'; sub = 'Reviewed by Mom or Dad'; }
     else if (lv === 'missed'){ box = '<span class="cb miss">' + I.x + '</span>'; right = '<span class="tag miss">Missed</span>'; sub = 'Reviewed by Mom or Dad'; }
-    else if (lv === 'not due'){ box = '<span class="cb nd"></span>'; right = '<span class="tag nd">Not due</span>'; sub = 'Nothing to do today'; }
+    else if (lv === 'not due'){ box = '<span class="cb nd"></span>'; right = '<span class="tag nd">Not due</span>'; sub = 'Not due today'; }
     else if (v !== ''){ box = '<span class="cb todo"></span>'; right = '<span class="tag todo">' + esc(v) + '</span>'; }
     else if (m.checkins && m.checkins[key] !== undefined){ box = '<span class="cb wait">' + I.glass + '</span>'; right = '<span class="tag w">Sent</span>'; sub = 'Waiting for Mom or Dad to review'; }
     else if (sending[key]){ box = '<span class="cb wait">' + I.glass + '</span>'; right = '<span class="tag w">Sending…</span>'; sub = 'Sending to Mom or Dad'; }
