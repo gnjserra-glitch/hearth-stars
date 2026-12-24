@@ -395,7 +395,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       function rule(re){ var i = findRow(su, function(x){ return re.test(txt(x[0])); }); return i < 0 ? '' : su[i][4]; }
       wbCache = {version:version, saved:item.lastModifiedDateTime ? new Date(item.lastModifiedDateTime) : null,
         summary:block(tw, sH, 8), jobs:block(tw, jH, 9), week:[[tw[wR][2]]],
-        setup:block(su, kH, 8), rules:[[rule(/deduction.*missed/i)],[rule(/bonus cap/i)],[rule(/deduction.*half/i)]],
+        setup:block(su, kH, 8), rules:[[rule(/main job deduction.*missed/i)],[rule(/bonus cap/i)],[rule(/main job deduction.*half/i)],[rule(/shared job name/i)],[rule(/shared job deduction/i)]],
         log:await wb.range('This Week', logRef)};
     }
     var checkins = null, checkinError = '';
@@ -431,6 +431,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     var missPenalty = d.rules && d.rules[0] ? num(d.rules[0][0]) : null; if (missPenalty == null) missPenalty = -2;
     var bonusCap = d.rules && d.rules[1] ? num(d.rules[1][0]) : null;
     var halfPenalty = d.rules && d.rules[2] ? num(d.rules[2][0]) : null; if (halfPenalty == null) halfPenalty = -1;
+    var sharedName = d.rules && d.rules[3]? txt(d.rules[3][0]).toLowerCase(): '', sharedPenalty = d.rules && d.rules[4]? num(d.rules[4][0]): null; if (sharedPenalty == null) sharedPenalty = -1;
     var kids = [], s = nonBlank(d.summary);
     if (s.length > 1){
       var h = s[0], iK = colIndex(h,'Kid'), iS = colIndex(h,'Starting stars'), iM = colIndex(h,'Main job deductions'), iO = colIndex(h,'Other deductions'), iB = colIndex(h,'Bonus (capped)'), iN = colIndex(h,'Stars now'), iP = colIndex(h,'Payout');
@@ -457,7 +458,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       lr.slice(1).forEach(function(r, idx){ var x = {kid:txt(r[lK]), reason:txt(r[lR]), date:num(r[lD]), stars:num(r[lS]), note:txt(r[lN]), idx:idx, src:'log'};
         if (x.kid && x.reason && x.date != null && (weekStart == null || (x.date >= weekStart && x.date <= weekStart + 6))) log.push(x); }); }
     if (weekStart != null) jobs.forEach(function(j){ for (var di = 0; di < 7; di++){ var v = (j.st[di] || '').toLowerCase();
-      if (v === 'half-done' || v === 'missed') log.push({kid:j.kid, reason:(v === 'missed' ? 'Main job missed' : 'Main job half-done'), date:weekStart + di, stars:(v === 'missed' ? missPenalty : halfPenalty), note:j.job, idx:1000 + j.row * 10 + di, src:'job'}); } });
+      if (v === 'half-done' || v === 'missed'){ var sh = sharedName && j.job.toLowerCase() === sharedName; log.push({kid:j.kid, reason:(sh? 'Shared job ': 'Main job ') + (v === 'missed'? 'missed': 'half-done'), date:weekStart + di, stars:(sh? sharedPenalty: v === 'missed'? missPenalty: halfPenalty), note:j.job, idx:1000 + j.row * 10 + di, src:'job'}); } } });
     log.sort(function(a, b){ return (b.date - a.date) || (b.idx - a.idx); });
     kids.forEach(function(k){
       k.color = PALETTE[k.idx % PALETTE.length];
@@ -548,7 +549,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
   function logList(items, showKid){
     if (!items.length) return '<div class="list"><div class="empty">Nothing added or taken away this week yet.</div></div>';
     return '<div class="list">' + items.slice(0, 60).map(function(x){
-      var srcTag = '<span class="src">' + (x.src === 'job' ? 'Main job' : x.stars > 0 ? 'Bonus' : 'Deduction') + '</span>';
+      var srcTag = '<span class="src">' + (x.src === 'job'? (/^shared/i.test(x.reason)? 'Shared job': 'Main job'): x.stars > 0? 'Bonus': 'Deduction') + '</span>';
       return '<div class="logi"><span class="delta ' + (x.stars > 0 ? 'pos' : 'neg') + '">' + (x.stars == null ? '–' : signed(x.stars)) + '</span><span><b>' + (showKid ? esc(x.kid) + ' · ' : '') + esc(x.reason) + '</b><small>' + srcTag + esc(dayLabel(x.date)) + (x.note ? ' · ' + esc(x.note) : '') + '</small></span></div>'; }).join('') + '</div>';
   }
   function totals(main, other, bonus){
