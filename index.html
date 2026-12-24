@@ -657,8 +657,8 @@ var CONFIG = {
       if (state.model && state.model.checkins) state.model.checkins[key] = new Date().toISOString();
       delete sending[key]; render();
       var n = await notifyParent(kid, job, serial);
-      if (n === 'unconfirmed' && lastNotifyUrl) toast('✓ Sent! Mom or Dad should get a notification.', lastNotifyUrl, 'Didn’t buzz? Tap to resend');
-      else toast(n === 'sent' ? '✓ Sent! Mom or Dad just got a notification.' : '✓ Sent! Mom or Dad will review it.');
+      if (n === 'unconfirmed' && lastNotifyUrl) toast('✓ Sent! Mom and Dad should get a notification.', lastNotifyUrl, 'Didn’t buzz? Tap to resend');
+      else toast(n === 'sent' ? '✓ Sent! Mom and Dad just got a notification.' : '✓ Sent! Mom and Dad will review it.');
       setTimeout(refresh, 1500);
     } catch (e){
       delete sending[key]; render();
