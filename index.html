@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hearth Stars">
 <title>Hearth Stars</title>
-<!-- HEARTH STARS (v15). Settings live in config.js (same folder). -->
+<!-- HEARTH STARS (v17). Settings live in config.js (same folder). -->
 <style>
 :root{
   --bg:#F2F4F8;--surface:#FFFFFF;--ink:#16202E;--muted:#434E60;--line:#E1E6EE;--line2:#8692A6;--chip:#EDF1F7;
@@ -63,6 +63,7 @@ button.item.act:active{background:var(--kidsoft)}
 .cb.miss{border-color:var(--miss);color:var(--miss)}
 .cb.nd{border-color:var(--line2);opacity:.55}
 .cb.todo{border-color:var(--line2)}
+.item.ndrow .it b,.item.ndrow .it small{color:var(--line2)}
 .it{flex:1;min-width:0}.it b{font-size:14.5px;display:block;line-height:1.25}.it small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 .cta{font-size:12.5px;font-weight:800;color:var(--kidink);background:var(--kid);border-radius:999px;padding:8px 12px;white-space:nowrap;box-shadow:0 3px 0 var(--kiddark)}
 .tag{font-size:11.5px;font-weight:800;border-radius:999px;padding:5px 9px;white-space:nowrap}
@@ -143,7 +144,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
 <body>
 <div class="app">
   <div id="view" aria-live="polite"></div>
-  <div class="status" role="status"><span id="status">Starting…</span><button type="button" id="refreshBtn" hidden>Refresh</button><button type="button" id="signOutBtn" hidden>Sign out</button><span>· v15</span></div>
+  <div class="status" role="status"><span id="status">Starting…</span><button type="button" id="refreshBtn" hidden>Refresh</button><button type="button" id="signOutBtn" hidden>Sign out</button><span>· v17</span></div>
 </div>
 <nav class="nav" id="nav" aria-label="Main" hidden></nav>
 <div class="modal" id="modal" hidden><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgTitle" aria-describedby="dlgBody">
@@ -533,7 +534,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     else { box = '<span class="cb todo"></span>'; right = '<span class="tag todo">To do</span>'; sub = state.role === 'parent' ? 'Not checked in yet' : ''; }
     var inner = box + '<span class="it"><b>' + esc(j.job) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + right;
     if (act) return '<button type="button" class="item act" data-act="checkin" data-kid="' + esc(k.name) + '" data-job="' + esc(j.job) + '" data-serial="' + serial + '" aria-label="' + esc(j.job) + ': mark as done and tell Mom or Dad">' + inner + '</button>';
-    return '<div class="item">' + inner + '</div>';
+    return '<div class="item' + (lv === 'not due' ? ' ndrow' : '') + '">' + inner + '</div>';
   }
   function weekDots(m, k){
     var names = ['M','T','W','T','F','S','S'], out = '';
@@ -571,7 +572,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       '<div class="bdg"><i style="background:#E0A422">' + I.trophy + '</i>' + (lv ? esc(lv.name) : '–') + '</div>' +
       '<div class="bdg"><i style="background:#1E8A4C">' + I.coin + '</i>' + (k.pay == null ? '–' : money.format(k.pay)) + '</div></div>';
     var cheer = lv ? '<p class="cheer">' + lv.icon + ' ' + esc(lv.msg) + '</p>' : '';
-    var jobsHtml = m.todayIdx == null ? '<div class="empty">Today is outside the tracked week.</div>' : !k.jobs.length ? '<div class="empty">No main jobs listed.</div>' : k.jobs.map(function(j){ return jobRow(m, k, j); }).join('');
+    var jobsHtml = m.todayIdx == null ? '<div class="empty">Today is outside the tracked week.</div>' : !k.jobs.length ? '<div class="empty">No main jobs listed.</div>' : k.jobs.slice().sort(function(a, b){ var na = (a.st[m.todayIdx] || '').toLowerCase() === 'not due' ? 1 : 0, nb = (b.st[m.todayIdx] || '').toLowerCase() === 'not due' ? 1 : 0; return (na - nb) || (a.row - b.row); }).map(function(j){ return jobRow(m, k, j); }).join('');
     var hint = canCheckFor(k.name) ? 'Tap a job when you’re done' : forParent ? 'Read-only for parents' : '';
     return '<div class="kid" style="' + kidStyle(k) + '">' + kidHeader(m, k, forParent) + badges + cheer +
       '<div class="sec">Today’s jobs<span>' + esc(hint) + '</span></div><div class="list">' + jobsHtml + '</div>' +
